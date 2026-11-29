@@ -24,6 +24,7 @@ use App\Services\Utilities\FundService;
 use App\Support\Xlsx\XlsxWriter;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Laravel\Fortify\Fortify;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\Feature\Screens\ScreenTestCase;
@@ -73,7 +74,7 @@ class OpeningBalancesTest extends ScreenTestCase
     /** Файл като оборотната ведомост: два реда заглавие, после „Номер / Име / Дебит / Кредит“. */
     private function file(array $rows): UploadedFile
     {
-        $path = tempnam(sys_get_temp_dir(), 'pms-opening-').'.xlsx';
+        $path = $this->tempFile();
         (new XlsxWriter)->write($path, array_merge([['Оборотна ведомост (измислена)'], [], ['Номер', 'Име', 'Дебит', 'Кредит']], $rows));
 
         return new UploadedFile($path, 'vedomost.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
@@ -275,7 +276,7 @@ class OpeningBalancesTest extends ScreenTestCase
 
     public function test_file_without_the_header_is_refused(): void
     {
-        $path = tempnam(sys_get_temp_dir(), 'pms-opening-').'.xlsx';
+        $path = $this->tempFile();
         (new XlsxWriter)->write($path, [['Нещо друго'], ['418/1/1', 5, 0]]);
 
         $this->preview(['tenants' => new UploadedFile($path, 'x.xlsx', null, null, true)])->assertSessionHasErrors('tenants');
@@ -367,5 +368,138 @@ class OpeningBalancesTest extends ScreenTestCase
         $this->get('/company/opening')->assertOk()->assertSee('name="tenants"', false)->assertDontSee('Вход (измислен)');
         $this->preview(['funds' => []])->assertOk()->assertSee(__('opening.errors.contract_not_found'));
         $this->assertSame(1, OpeningImport::query()->withoutGlobalScopes()->count());
+    }
+
+    // ------------------------------------------------------------------ договореният депозит от 491 (29.11.2026)
+
+    /** Договорените депозити по редовете на договора за имота (всички варианти), по реда им. */
+    private function contracted(LeaseContract $lease, int $number): array
+    {
+        $property = Property::query()->where('number', $number)->value('id');
+
+        return \App\Models\LeaseContractLine::query()->where('lease_contract_id', $lease->id)->where('property_id', $property)
+            ->orderBy('valid_from')->pluck('deposit')->map(fn ($d) => (string) $d)->all();
+    }
+
+    public function test_empty_contracted_deposit_is_filled_from_491_with_a_note(): void
+    {
+        $this->preview()->assertOk()
+            ->assertSee(__('opening.deposit_filled', ['amount' => '1 000,00']))
+            ->assertSee(__('opening.deposit_filled', ['amount' => '500,00']));
+        $this->assertSame(['0.00'], $this->contracted($this->a, 501)); // прегледът не пипа нищо
+
+        $this->post('/company/opening/confirm')->assertRedirect('/company/opening');
+
+        $this->assertSame(['1000.00'], $this->contracted($this->a, 501));
+        $this->assertSame(['0.00'], $this->contracted($this->a, 502)); // без ред по 491
+        $this->assertSame(['500.00'], $this->contracted($this->b, 503));
+        $this->assertTrue(\App\Models\AuditLog::query()->where('auditable_type', 'lease_contract_lines')->where('event', 'updated')->exists());
+    }
+
+    public function test_contracted_deposit_already_set_is_kept(): void
+    {
+        $line = \App\Models\LeaseContractLine::query()->where('lease_contract_id', $this->a->id)->orderBy('id')->first();
+        DB::table('lease_contract_lines')->where('id', $line->id)->update(['deposit' => '800.00']);
+
+        $this->preview()->assertOk()
+            ->assertDontSee(__('opening.deposit_filled', ['amount' => '1 000,00']))
+            ->assertSee(__('opening.deposit_filled', ['amount' => '500,00']));
+        $this->post('/company/opening/confirm');
+
+        $this->assertSame(['800.00'], $this->contracted($this->a, 501));
+        $this->assertSame(1000.0, (float) LedgerEntry::query()->where('account', LedgerAccount::Deposit->value)->where('lease_contract_id', $this->a->id)->sum('amount'));
+    }
+
+    public function test_all_versions_of_the_line_get_the_deposit(): void
+    {
+        $leases = app(LeaseContractService::class);
+        $annex = $leases->addAnnex($this->b, 1, '2026-09-01');
+        $leases->changeRent($annex, Property::query()->where('number', 503)->value('id'), '2026-09-01', '450');
+        $this->assertSame(['0.00', '0.00'], $this->contracted($this->b, 503));
+
+        $this->import();
+
+        $this->assertSame(['500.00', '500.00'], $this->contracted($this->b, 503));
+    }
+
+    public function test_rows_with_errors_do_not_fill_a_deposit(): void
+    {
+        $bad = $this->file([['491/'.$this->a->number.'/501', '', 0, 1000], ['491/'.$this->a->number.'/501', '', 0, 1000]]); // повтаря се
+        $this->post('/company/opening/preview', ['as_of' => '30.11.2026', 'deposits' => $bad])->assertOk();
+        $this->post('/company/opening/confirm')->assertSessionHasErrors();
+
+        $this->assertSame(['0.00'], $this->contracted($this->a, 501));
+    }
+
+    private function reverseOnScreen(): \Illuminate\Testing\TestResponse
+    {
+        $this->travel(1)->minutes(); // нов код
+
+        return $this->post('/company/opening/reverse', ['code' => $this->code($this->admin), 'reason' => 'Грешен файл (измислено)'])
+            ->assertRedirect('/company/opening')->assertSessionHasNoErrors();
+    }
+
+    /** Сторното връща на празно депозита, попълнен от вноса, ако никой не го е променил (29.11.2026). */
+    public function test_reversal_empties_the_filled_deposit_nobody_changed(): void
+    {
+        $this->import();
+        $before = \App\Models\AuditLog::query()->where('auditable_type', 'lease_contract_lines')->where('event', 'updated')->count();
+
+        $this->reverseOnScreen()->assertSessionMissing('warning');
+
+        $this->assertSame(['0.00'], $this->contracted($this->a, 501));
+        $this->assertSame(['0.00'], $this->contracted($this->b, 503));
+        $this->assertSame($before + 2, \App\Models\AuditLog::query()->where('auditable_type', 'lease_contract_lines')->where('event', 'updated')->count(), 'в журнала');
+    }
+
+    public function test_reversal_empties_also_a_new_version_with_the_same_deposit(): void
+    {
+        $this->import();
+        $leases = app(LeaseContractService::class);
+        $annex = $leases->addAnnex($this->b, 1, '2026-12-01');
+        $leases->changeRent($annex, Property::query()->where('number', 503)->value('id'), '2026-12-01', '450'); // депозитът не е пипан
+        $this->assertSame(['500.00', '500.00'], $this->contracted($this->b, 503));
+
+        $this->reverseOnScreen()->assertSessionMissing('warning');
+
+        $this->assertSame(['0.00', '0.00'], $this->contracted($this->b, 503));
+    }
+
+    public function test_reversal_keeps_a_deposit_changed_after_the_import_with_a_note(): void
+    {
+        $this->import();
+        $leases = app(LeaseContractService::class);
+        $annex = $leases->addAnnex($this->a, 1, '2026-12-01');
+        $leases->changeDeposit($annex, Property::query()->where('number', 501)->value('id'), '2026-12-01', '1200');
+        $this->assertSame(['1000.00', '1200.00'], $this->contracted($this->a, 501));
+
+        $response = $this->reverseOnScreen();
+
+        $this->assertSame(['1000.00', '1200.00'], $this->contracted($this->a, 501), 'променяният остава');
+        $this->assertSame(['0.00'], $this->contracted($this->b, 503), 'другият се връща');
+        $response->assertSessionHas('warning', __('opening.deposit_kept', ['list' => '№ 501 ('.__('opening.contract').' '.$this->a->number.')']));
+        $this->followRedirects($response)->assertSee('№ 501 ('.__('opening.contract').' '.$this->a->number.')');
+    }
+
+    public function test_reversal_does_not_touch_a_deposit_the_import_did_not_fill(): void
+    {
+        $line = \App\Models\LeaseContractLine::query()->where('lease_contract_id', $this->a->id)->orderBy('id')->first();
+        DB::table('lease_contract_lines')->where('id', $line->id)->update(['deposit' => '1000.00']); // същата сума, но не от вноса
+        $this->import();
+
+        $this->reverseOnScreen()->assertSessionMissing('warning');
+
+        $this->assertSame(['1000.00'], $this->contracted($this->a, 501));
+        $this->assertSame(['0.00'], $this->contracted($this->b, 503));
+    }
+
+    public function test_company_b_never_sees_the_filled_deposits_of_company_a(): void
+    {
+        $this->import();
+        $this->assertSame(2, \App\Models\OpeningDepositFill::query()->count());
+        auth()->logout();
+        $this->actingAs($this->staff(['is_company_admin' => true], $this->otherCompany));
+
+        $this->assertSame(0, \App\Models\OpeningDepositFill::query()->count());
     }
 }

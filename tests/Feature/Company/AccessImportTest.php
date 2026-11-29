@@ -160,7 +160,7 @@ class AccessImportTest extends ScreenTestCase
             if ($only !== null && ! in_array($name, $only, true)) {
                 continue;
             }
-            $path = tempnam(sys_get_temp_dir(), 'pms-access-').'.xlsx';
+            $path = $this->tempFile();
             (new XlsxWriter)->write($path, array_merge([$headers], $rows));
             $files[] = new UploadedFile($path, $name.'.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
         }
@@ -250,7 +250,7 @@ class AccessImportTest extends ScreenTestCase
 
     public function test_unknown_file_is_an_error(): void
     {
-        $path = tempnam(sys_get_temp_dir(), 'pms-access-').'.xlsx';
+        $path = $this->tempFile();
         (new XlsxWriter)->write($path, [['Колона', 'Друга'], ['а', 'б']]);
         $files = array_merge($this->files(), [new UploadedFile($path, 'nqkakvo.xlsx', null, null, true)]);
 

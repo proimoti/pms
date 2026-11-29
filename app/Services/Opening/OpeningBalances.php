@@ -7,7 +7,9 @@ use App\Enums\LedgerAccount;
 use App\Enums\LedgerKind;
 use App\Models\Fund;
 use App\Models\LeaseContract;
+use App\Models\LeaseContractLine;
 use App\Models\LedgerEntry;
+use App\Models\OpeningDepositFill;
 use App\Models\OpeningImport;
 use App\Models\PeriodLock;
 use App\Models\Property;
@@ -16,6 +18,7 @@ use App\Models\Scopes\RegistryVisibilityScope;
 use App\Services\Charges\Cents;
 use App\Services\Charges\Ledger;
 use App\Support\BgDate;
+use App\Support\Format;
 use App\Support\Xlsx\XlsxReader;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
@@ -31,10 +34,17 @@ use Illuminate\Validation\ValidationException;
  * - 418: дебит − кредит (дължи или надплатено); 491: кредитът (депозит, начислен и
  *   внесен: 491 +, 418 + и 418 −); фондовете: парите във фонда (407 на фонда с минус);
  * - преглед преди запис; всичко или нищо; един внос за фирма; датата е преди първия
- *   издаден месец; сторно на целия внос с причина (кодът се проверява в контролера).
+ *   издаден месец; сторно на целия внос с причина (кодът се проверява в контролера);
+ * - договореният депозит (29.11.2026): ако по реда на договора за имота е празен
+ *   (0 във всички варианти), се попълва със сумата по 491, с бележка в прегледа.
+ *   Сторното го връща на празно, ако никой не го е променял след вноса (всички
+ *   варианти са още със сумата от вноса); иначе остава, с бележка.
  */
 final class OpeningBalances
 {
+    /** @var list<string> депозитите, оставени при последното сторно (за бележката) */
+    public array $keptDeposits = [];
+
     private function companyId(): int
     {
         return CompanyScope::restrictedCompanyId() ?? throw new \LogicException('Началните салда искат влязъл служител на фирма.');
@@ -142,7 +152,7 @@ final class OpeningBalances
                 }
             }
             $row = ['number' => $number, 'account' => $parts[0], 'lease_id' => null, 'lease' => null, 'tenant' => null, 'tenant_id' => null,
-                'property_id' => null, 'property' => null, 'debit' => 0, 'credit' => 0, 'error' => null];
+                'property_id' => null, 'property' => null, 'debit' => 0, 'credit' => 0, 'error' => null, 'deposit_fill' => null, 'note' => null];
             $debit = $this->amount($line['debit'], false);
             $credit = $this->amount($line['credit'], false);
 
@@ -166,6 +176,10 @@ final class OpeningBalances
                 } else {
                     $row = array_merge($row, ['lease_id' => $lease->id, 'lease' => $lease->number, 'tenant_id' => $lease->tenant_id,
                         'tenant' => $lease->tenant?->name, 'property_id' => $property->id, 'property' => $property->number]);
+                    if ($account === LedgerAccount::Deposit->value && $credit > 0 && $this->depositIsEmpty($lease->id, $property->id)) {
+                        $row['deposit_fill'] = $credit;
+                        $row['note'] = __('opening.deposit_filled', ['amount' => Format::money(Cents::format($credit))]);
+                    }
                 }
             }
             $seen[$number] = true;
@@ -173,6 +187,21 @@ final class OpeningBalances
         }
 
         return $rows;
+    }
+
+    /** Вариантите на реда за имота по договора (и при „само прикачените имоти“). */
+    private function lines(int $leaseId, int $propertyId)
+    {
+        return LeaseContractLine::query()->withoutGlobalScope(RegistryVisibilityScope::class)
+            ->where('lease_contract_id', $leaseId)->where('property_id', $propertyId)->orderBy('valid_from')->get();
+    }
+
+    /** Празен договорен депозит: 0 във всички варианти на реда. */
+    private function depositIsEmpty(int $leaseId, int $propertyId): bool
+    {
+        $lines = $this->lines($leaseId, $propertyId);
+
+        return $lines->isNotEmpty() && $lines->every(fn ($line) => Cents::from((string) $line->deposit) === 0);
     }
 
     /** Сума в центове („1 234,56“, „1234.56“, число от Excel); празно = 0; null при грешка. */
@@ -222,6 +251,16 @@ final class OpeningBalances
                     Ledger::book($month, LedgerKind::Opening, $tenant + ['account' => LedgerAccount::Tenant, 'type' => ChargeType::Deposit], -$row['credit']);
                 }
             }
+            // Празният договорен депозит става сумата по 491 (във всички варианти на реда; в журнала).
+            foreach ($preview['rows'] as $row) {
+                if ($row['deposit_fill'] !== null && $this->depositIsEmpty($row['lease_id'], $row['property_id'])) {
+                    foreach ($this->lines($row['lease_id'], $row['property_id']) as $line) {
+                        $line->forceFill(['deposit' => Cents::format($row['deposit_fill'])])->save();
+                    }
+                    (new OpeningDepositFill)->forceFill(['opening_import_id' => $import->id, 'lease_contract_id' => $row['lease_id'],
+                        'property_id' => $row['property_id'], 'deposit' => Cents::format($row['deposit_fill']), 'created_at' => now()])->save();
+                }
+            }
             foreach ($preview['funds'] as $fundId => $cents) {
                 Ledger::book($month, LedgerKind::Opening, ['account' => LedgerAccount::Utility, 'type' => ChargeType::Opening, 'fund_id' => $fundId,
                     'opening_import_id' => $import->id, 'reason' => $reason], -$cents);
@@ -255,8 +294,36 @@ final class OpeningBalances
                     'opening_import_id' => $reversal->id, 'reason' => $reversal->reason,
                 ], -Cents::from((string) $entry->amount));
             }
+            $this->keptDeposits = $this->emptyFilledDeposits($import);
 
             return $reversal;
         });
+    }
+
+    /**
+     * Депозитите, попълнени от вноса: стават пак празни (0 във всички варианти; в
+     * журнала), ако всички варианти са още със сумата от вноса. Иначе остават.
+     *
+     * @return list<string> оставените (имот и договор) за бележката
+     */
+    private function emptyFilledDeposits(OpeningImport $import): array
+    {
+        $kept = [];
+        foreach (OpeningDepositFill::query()->where('opening_import_id', $import->id)->orderBy('id')->get() as $fill) {
+            $lines = $this->lines($fill->lease_contract_id, $fill->property_id);
+            $filled = Cents::from((string) $fill->deposit);
+            if ($lines->isNotEmpty() && $lines->every(fn ($line) => Cents::from((string) $line->deposit) === $filled)) {
+                foreach ($lines as $line) {
+                    $line->forceFill(['deposit' => Cents::format(0)])->save();
+                }
+
+                continue;
+            }
+            $property = Property::query()->withoutGlobalScope(RegistryVisibilityScope::class)->find($fill->property_id);
+            $lease = LeaseContract::query()->withoutGlobalScope(RegistryVisibilityScope::class)->find($fill->lease_contract_id);
+            $kept[] = '№ '.$property?->number.' ('.__('opening.contract').' '.$lease?->number.')';
+        }
+
+        return $kept;
     }
 }

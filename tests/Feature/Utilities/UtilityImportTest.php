@@ -110,7 +110,7 @@ class UtilityImportTest extends ContractTestCase
 
     public function test_unknown_or_broken_file_is_rejected(): void
     {
-        foreach ([$this->writeXlsx([['Колона 1', 'Колона 2'], ['a', 'b']]), tempnam(sys_get_temp_dir(), 'pms-test-')] as $path) {
+        foreach ([$this->writeXlsx([['Колона 1', 'Колона 2'], ['a', 'b']]), $this->tempFile('')] as $path) {
             try {
                 $this->importer->preview($path);
                 $this->fail('Непознатият файл е приет.');

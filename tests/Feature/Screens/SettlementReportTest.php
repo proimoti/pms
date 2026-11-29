@@ -166,9 +166,12 @@ class SettlementReportTest extends ScreenTestCase
 
     public function test_excel_has_the_same_columns_rows_and_totals(): void
     {
-        $response = $this->get('/reports/settlements?from=12.2026&to=01.2027&export=xlsx')->assertOk();
-        $this->assertStringContainsString('spreadsheetml', (string) $response->headers->get('content-type'));
-        $rows = (new XlsxReader)->rows($response->baseResponse->getFile()->getPathname());
+        $rows = (new XlsxReader)->rows($this->downloaded(function () {
+            $response = $this->get('/reports/settlements?from=12.2026&to=01.2027&export=xlsx')->assertOk();
+            $this->assertStringContainsString('spreadsheetml', (string) $response->headers->get('content-type'));
+
+            return $response;
+        }));
 
         $c = 'reports.settlements.columns.';
         $this->assertSame(__($c.'property'), $rows[0][0]);
@@ -211,7 +214,7 @@ class SettlementReportTest extends ScreenTestCase
         $html = $this->get('/reports/settlements?from=12.2026&to=01.2027')->assertOk()->getContent();
         $this->assertStringNotContainsString('settlement-', $html);
         $this->assertStringNotContainsString('Петя Измислена', $html);
-        $rows = (new XlsxReader)->rows($this->get('/reports/settlements?from=12.2026&to=01.2027&export=xlsx')->baseResponse->getFile()->getPathname());
+        $rows = (new XlsxReader)->rows($this->downloaded(fn () => $this->get('/reports/settlements?from=12.2026&to=01.2027&export=xlsx')));
         $this->assertStringNotContainsString('Петя', json_encode($rows, JSON_UNESCAPED_UNICODE));
     }
 

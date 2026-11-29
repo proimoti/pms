@@ -70,9 +70,12 @@ class ReportScreensTest extends ScreenTestCase
     /** Редовете на изтегления Excel файл (първият е заглавният). */
     private function xlsx(string $url): array
     {
-        $response = $this->get($url)->assertOk();
-        $this->assertStringContainsString('spreadsheetml', (string) $response->headers->get('content-type'));
-        $path = $response->baseResponse->getFile()->getPathname();
+        $path = $this->downloaded(function () use ($url) {
+            $response = $this->get($url)->assertOk();
+            $this->assertStringContainsString('spreadsheetml', (string) $response->headers->get('content-type'));
+
+            return $response;
+        });
 
         return (new XlsxReader)->rows($path);
     }
@@ -247,6 +250,15 @@ class ReportScreensTest extends ScreenTestCase
     }
 
     // Права и фирми
+
+    public function test_the_excel_file_is_not_kept_on_the_server_after_the_download(): void
+    {
+        $before = $this->serverTempFiles();
+        $response = $this->get('/reports/vacant?export=xlsx')->assertOk();
+
+        $this->assertSame([], array_values(array_diff($this->serverTempFiles(), $before)), 'файлът е изтрит веднага');
+        $this->assertStringStartsWith('PK', (string) $response->getContent(), 'а изтегленото е цял xlsx файл');
+    }
 
     public function test_assigned_only_staff_sees_only_their_properties(): void
     {

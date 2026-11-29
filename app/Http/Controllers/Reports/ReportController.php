@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Reports;
 use App\Http\Controllers\Controller;
 use App\Services\Charges\Month;
 use App\Services\Reports\Reports;
+use App\Support\Download;
 use App\Support\Format;
 use App\Support\Xlsx\XlsxWriter;
 use Carbon\CarbonImmutable;
@@ -150,12 +151,7 @@ class ReportController extends Controller
     /** @param list<list<mixed>> $rows */
     private function xlsx(string $name, array $header, array $rows): Response
     {
-        $path = tempnam(sys_get_temp_dir(), 'pms-report-');
-        (new XlsxWriter)->write($path, array_merge([$header], $rows));
-
-        return response()->download($path, $name.'.xlsx', [
-            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        ])->deleteFileAfterSend();
+        return Download::xlsx($name.'.xlsx', fn (string $path) => (new XlsxWriter)->write($path, array_merge([$header], $rows)));
     }
 
     private function numbers($properties): string

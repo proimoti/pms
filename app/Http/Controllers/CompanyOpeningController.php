@@ -79,7 +79,9 @@ class CompanyOpeningController extends Controller
             throw ValidationException::withMessages(['code' => __('opening.errors.code')]);
         }
         $opening->reverse($request->input('reason'));
+        $back = redirect('/company/opening')->with('status', __('opening.reversed'));
 
-        return redirect('/company/opening')->with('status', __('opening.reversed'));
+        return $opening->keptDeposits === [] ? $back
+            : $back->with('warning', __('opening.deposit_kept', ['list' => implode(', ', $opening->keptDeposits)]));
     }
 }

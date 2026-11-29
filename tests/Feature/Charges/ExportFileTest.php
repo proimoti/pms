@@ -106,11 +106,15 @@ class ExportFileTest extends ScreenTestCase
     /** Клетките на лист от изтегления файл: ref => [type, style, value]. */
     private function download(ExportBatch $batch): array
     {
-        $response = $this->get("/export/batches/{$batch->id}/download")->assertOk();
-        $this->assertStringContainsString('spreadsheetml', (string) $response->headers->get('content-type'));
-        $this->assertStringContainsString('mikroinvest-paket-'.$batch->number.'.xlsx', (string) $response->headers->get('content-disposition'));
+        $path = $this->downloaded(function () use ($batch) {
+            $response = $this->get("/export/batches/{$batch->id}/download")->assertOk();
+            $this->assertStringContainsString('spreadsheetml', (string) $response->headers->get('content-type'));
+            $this->assertStringContainsString('mikroinvest-paket-'.$batch->number.'.xlsx', (string) $response->headers->get('content-disposition'));
 
-        return $this->parse($response->baseResponse->getFile()->getPathname());
+            return $response;
+        });
+
+        return $this->parse($path);
     }
 
     private function parse(string $path): array
@@ -280,6 +284,15 @@ class ExportFileTest extends ScreenTestCase
         $this->get("/export/batches/{$broken->id}/download")->assertRedirect("/export/batches/{$broken->id}")
             ->assertSessionHas('warning');
         $this->get("/export/batches/{$broken->id}")->assertSee(__('export.file.check_failed'))->assertSee('407')->assertSee('-10,00');
+    }
+
+    public function test_the_file_is_not_kept_on_the_server_after_the_download(): void
+    {
+        $before = $this->serverTempFiles();
+        $response = $this->get("/export/batches/{$this->january->id}/download")->assertOk();
+
+        $this->assertSame([], array_values(array_diff($this->serverTempFiles(), $before)), 'файлът е изтрит веднага');
+        $this->assertStringStartsWith('PK', (string) $response->getContent(), 'а изтегленото е цял xlsx файл');
     }
 
     public function test_the_same_batch_gives_the_same_file(): void

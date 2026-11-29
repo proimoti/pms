@@ -54,9 +54,8 @@ trait UtilityFiles
 
     protected function writeXlsx(array $sheet): string
     {
-        $path = tempnam(sys_get_temp_dir(), 'pms-test-').'.xlsx';
+        $path = $this->tempFile();
         (new XlsxWriter)->write($path, $sheet);
-        $this->beforeApplicationDestroyed(fn () => @unlink($path));
 
         return $path;
     }

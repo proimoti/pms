@@ -8,6 +8,7 @@ use App\Models\ExportBatch;
 use App\Services\Export\ExportBatches;
 use App\Services\Export\MicroinvestRows;
 use App\Services\Export\MicroinvestWorkbook;
+use App\Support\Download;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -55,11 +56,7 @@ class ExportController extends Controller
             return $back->with('warning', __('export.file.check_failed'));
         }
 
-        $path = tempnam(sys_get_temp_dir(), 'pms-mikroinvest-');
-        $workbook->write($path, $data['month'], $data['rows']);
-
-        return response()->download($path, 'mikroinvest-paket-'.$batch->number.'.xlsx', [
-            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        ])->deleteFileAfterSend();
+        return Download::xlsx('mikroinvest-paket-'.$batch->number.'.xlsx',
+            fn (string $path) => $workbook->write($path, $data['month'], $data['rows']));
     }
 }

@@ -50,6 +50,7 @@
                             <th class="num">{{ __('opening.columns.debit') }}</th>
                             <th class="num">{{ __('opening.columns.credit') }}</th>
                             <th>{{ __('opening.columns.error') }}</th>
+                            <th>{{ __('opening.columns.note') }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -61,6 +62,7 @@
                                 <td class="num">{{ $money($row['debit']) }}</td>
                                 <td class="num">{{ $money($row['credit']) }}</td>
                                 <td>{{ $row['error'] ?? '' }}</td>
+                                <td>{{ $row['note'] ?? '' }}</td>
                             </tr>
                         @endforeach
                     </tbody>
