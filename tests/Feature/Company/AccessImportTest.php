@@ -126,8 +126,10 @@ class AccessImportTest extends ScreenTestCase
             'tblДоставчици_Битови' => [['ID_Доставчик_Битови', 'Име_Доставчик_Битови'], [
                 [1, 'Ток Измислен'],
             ]],
-            'tblТип_Битови' => [['ID_Тип_Битови', 'Тип_Битови'], [
-                [1, 'Електроенергия'], [2, 'ОН (общи нужди)'], [3, 'Депозит'],
+            // ID_Тип_Битови в tblАН_Битови сочи към tblТип_Начисление (уточнено 29.11.2026).
+            'tblТип_Начисление' => [['ID_Тип_Начисление', 'Тип_Начисление'], [
+                [1, 'Електроенергия'], [2, 'ОН (общи нужди)'], [3, 'Депозит'], [4, 'Вода'], [5, 'Топлофикация'],
+                [6, 'Газ'], [7, 'Интернет'], [8, 'Други'], [9, 'Неустойка'], [10, 'Наем'],
             ]],
             'tblАН_Битови' => [['ID_АН', 'ID_Имот', 'ID_Доставчик_Битови', 'ID_Тип_Битови', 'АН_Битови', 'Тип_Отчитане', 'Фиксирана_Сума', 'Фонд'], [
                 [1, 101, 1, 1, '0012345', 'Реално', null, null],
@@ -464,8 +466,35 @@ class AccessImportTest extends ScreenTestCase
         foreach ([0, 1, 2, 3] as $row) {
             $this->set('tblАН_Битови', $row, 'ID_Тип_Битови', 'Електроенергия');
         }
-        $files = $this->files(array_values(array_diff(array_keys($this->tables), ['tblТип_Битови'])));
-        $this->preview($files)->assertOk()->assertSee(__('access.errors.missing_file', ['file' => 'tblТип_Битови']))->assertDontSee(__('access.confirm'));
+        $files = $this->files(array_values(array_diff(array_keys($this->tables), ['tblТип_Начисление'])));
+        $this->preview($files)->assertOk()->assertSee(__('access.errors.missing_file', ['file' => 'tblТип_Начисление']))->assertDontSee(__('access.confirm'));
+    }
+
+    public function test_utility_type_comes_from_the_charge_types_table(): void
+    {
+        $kinds = [1 => 'electricity', 4 => 'water', 5 => 'heating', 6 => 'gas', 7 => 'internet', 2 => 'common', 8 => 'other'];
+        foreach (array_keys($kinds) as $id) {
+            $this->set('tblАН_Битови', 0, 'ID_Тип_Битови', $id);
+            $this->preview()->assertOk()->assertDontSee('class="issue error"', false)->assertSee(__('access.confirm'));
+        }
+
+        $this->set('tblАН_Битови', 0, 'ID_Тип_Битови', 5);
+        $this->import();
+        $this->assertSame('heating', UtilityAccount::query()->where('number', '0012345')->sole()->kind->value);
+    }
+
+    public function test_old_utility_types_table_is_only_listed(): void
+    {
+        $this->tables['tblТип_Битови'] = [['ID_Тип_Битови', 'Тип_Битови'], [[1, 'Нещо (измислено)']]];
+
+        $this->preview()->assertOk()->assertSee('tblТип_Битови')->assertSee(__('access.skipped'))
+            ->assertDontSee('class="issue error"', false)->assertSee(__('access.confirm'));
+    }
+
+    public function test_unknown_charge_type_number_is_an_error(): void
+    {
+        $this->set('tblАН_Битови', 0, 'ID_Тип_Битови', 99);
+        $this->assertError(__('access.errors.not_found', ['number' => 99, 'file' => 'tblТип_Начисление']));
     }
 
     // ---------------------------------------------------------------- адресът
@@ -650,8 +679,10 @@ class AccessImportTest extends ScreenTestCase
 
     public function test_deposit_penalty_or_rent_as_utility_type_is_an_error(): void
     {
-        $this->set('tblАН_Битови', 0, 'ID_Тип_Битови', 3); // „Депозит“
-        $this->assertError(__('access.errors.utility_kind', ['name' => 'Депозит']));
+        foreach ([3 => 'Депозит', 9 => 'Неустойка', 10 => 'Наем'] as $id => $name) {
+            $this->set('tblАН_Битови', 0, 'ID_Тип_Битови', $id);
+            $this->assertError(__('access.errors.utility_kind', ['name' => $name]));
+        }
     }
 
     public function test_property_in_two_contracts_at_once_is_an_error(): void

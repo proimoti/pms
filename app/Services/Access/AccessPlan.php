@@ -637,10 +637,10 @@ final class AccessPlan
             $this->plan['providers'][$id] = ['name' => $name, 'kinds' => []];
         }
 
-        $typeColumn = $this->column('utility_types', fn ($h) => $h !== 'ID_Тип_Битови');
+        $typeColumn = $this->column('utility_types', fn ($h) => $h !== 'ID_Тип_Начисление');
         $types = [];
         foreach ($this->rows('utility_types') as $row) {
-            $id = $this->id('utility_types', $row, 'ID_Тип_Битови');
+            $id = $this->id('utility_types', $row, 'ID_Тип_Начисление');
             if ($id !== null && $typeColumn !== null) {
                 $types[$id] = trim($row[$typeColumn]);
             }
@@ -664,7 +664,7 @@ final class AccessPlan
             $type = trim($row['ID_Тип_Битови']);
             if ($this->intValue($type) !== null) {
                 $type = $types[$this->intValue($type)] ?? null;
-                $type ?? $this->error('utility_accounts', $row, 'ID_Тип_Битови', 'not_found', ['number' => trim($row['ID_Тип_Битови']), 'file' => 'tblТип_Битови']);
+                $type ?? $this->error('utility_accounts', $row, 'ID_Тип_Битови', 'not_found', ['number' => trim($row['ID_Тип_Битови']), 'file' => 'tblТип_Начисление']);
             }
             $kind = null;
             if ($type !== null && $type !== '') {
