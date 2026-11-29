@@ -418,6 +418,30 @@ class AccessImportTest extends ScreenTestCase
         $this->assertSame(['common', 'fixed', '25.50'], [$fixed->kind->value, $fixed->billing->value, $fixed->fixed_amount]);
     }
 
+    /** Фиксиран абонат може да е без абонатен номер, ако има сума и фонд (уточнено 29.11.2026). */
+    public function test_fixed_account_without_number_is_accepted(): void
+    {
+        $this->set('tblАН_Битови', 1, 'АН_Битови', null); // фиксиран, 25,50 €, фонд 7
+        $this->set('tblАН_Битови', 1, 'ID_Доставчик_Битови', null);
+
+        $this->preview()->assertOk()->assertDontSee('class="issue error"', false)->assertSee(__('access.confirm'));
+        $this->post('/company/access/confirm')->assertRedirect('/company/access');
+
+        $fixed = UtilityAccount::query()->where('billing', 'fixed')->where('fixed_amount', '25.50')->sole();
+        $this->assertSame([null, null, null, 'common'], [$fixed->number, $fixed->number_key, $fixed->provider_id, $fixed->kind->value]);
+        $this->assertSame(7, (int) DB::table('funds')->where('id', $fixed->fund_id)->value('number'));
+    }
+
+    public function test_actual_account_without_number_is_an_error(): void
+    {
+        $this->set('tblАН_Битови', 0, 'АН_Битови', null); // реален
+
+        $this->preview()->assertOk()->assertSee('class="issue error"', false)->assertDontSee(__('access.confirm'))
+            ->assertSeeInOrder(['tblАН_Битови', 'АН_Битови', __('access.errors.required')]);
+        $this->post('/company/access/confirm')->assertSessionHasErrors();
+        $this->assertSame(0, UtilityAccount::query()->count());
+    }
+
     /** Колоната „Фонд“ = номерът на фонда (аналитиката 406/N); еднаквият номер е един фонд с всичките имоти. */
     public function test_accounts_with_the_same_fund_number_share_one_fund(): void
     {
