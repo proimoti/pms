@@ -212,6 +212,9 @@ Route::middleware('auth')->group(function () {
         Route::post('export/batches', [\App\Http\Controllers\Charges\ExportController::class, 'store'])->middleware($manage)->name('export.store');
         Route::get('export/batches/{batch}', [\App\Http\Controllers\Charges\ExportController::class, 'show'])->middleware($manage)->name('export.show');
         Route::get('export/batches/{batch}/download', [\App\Http\Controllers\Charges\ExportController::class, 'download'])->middleware($manage)->name('export.download');
+        // Сравняване с файла от Access (29.11.2026): само показва, нищо не записва.
+        Route::get('export/compare', [\App\Http\Controllers\Charges\ExportController::class, 'compareForm'])->middleware($manage)->name('export.compare');
+        Route::post('export/compare', [\App\Http\Controllers\Charges\ExportController::class, 'compare'])->middleware($manage)->name('export.compare.run');
         // Изпращане (24.11.2026): само управляващият начисленията.
         Route::post('statements/send-month', [StatementController::class, 'sendMonth'])->middleware($manage)->name('statements.send-month');
         Route::post('statements/{statement}/send', [StatementController::class, 'send'])->middleware($manage)->name('statements.send');

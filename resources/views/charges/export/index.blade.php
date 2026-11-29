@@ -8,6 +8,7 @@
 @section('content')
     <h1>{{ __('export.batches.title') }}</h1>
     <p class="muted">{{ __('export.batches.intro') }}</p>
+    <p><a href="/export/compare">{{ __('export.compare.link') }}</a></p>
 
     @if ($problems !== [])
         <div class="warning">

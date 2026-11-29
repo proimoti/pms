@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Services\Charges\Month;
 use App\Models\ExportBatch;
 use App\Services\Export\ExportBatches;
+use App\Services\Export\ExportComparison;
 use App\Services\Export\MicroinvestRows;
 use App\Services\Export\MicroinvestWorkbook;
 use App\Support\Download;
+use App\Support\Xlsx\XlsxReader;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -58,5 +60,40 @@ class ExportController extends Controller
 
         return Download::xlsx('mikroinvest-paket-'.$batch->number.'.xlsx',
             fn (string $path) => $workbook->write($path, $data['month'], $data['rows']));
+    }
+
+    /** Сравняване с файла от Access (29.11.2026): формата. */
+    public function compareForm(Request $request): View
+    {
+        return $this->compareView((int) $request->query('batch'), null, null);
+    }
+
+    /** Сравняването: само показва; каченият файл се трие веднага след прочитането. */
+    public function compare(Request $request, ExportComparison $comparison): View
+    {
+        $request->validate(['batch' => ['required', 'integer'], 'file' => ['required', 'file']]);
+        $batch = ExportBatch::query()->findOrFail((int) $request->input('batch'));
+        $path = $request->file('file')->getRealPath();
+        try {
+            $rows = (new XlsxReader)->rows((string) $path);
+        } finally {
+            if (is_string($path)) {
+                @unlink($path);
+            }
+        }
+
+        if (($problems = $this->batches->problems()) !== []) {
+            $result = ['error' => __('export.compare.errors.settings', ['list' => implode('; ', $problems)])];
+        } else {
+            $result = $comparison->compare($rows, $batch);
+        }
+
+        return $this->compareView($batch->id, $batch, $result);
+    }
+
+    private function compareView(int $selected, ?ExportBatch $batch, ?array $result): View
+    {
+        return view('charges.export.compare', ['batches' => ExportBatch::query()->orderByDesc('id')->get(), 'selected' => $selected,
+            'batch' => $batch, 'result' => $result]);
     }
 }

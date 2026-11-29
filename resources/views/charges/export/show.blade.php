@@ -40,5 +40,5 @@
             </tbody>
         </table>
     </div>
-    <p><a href="/export">{{ __('registry.back_to_list') }}</a></p>
+    <p><a href="/export/compare?batch={{ $batch->id }}">{{ __('export.compare.link') }}</a> · <a href="/export">{{ __('registry.back_to_list') }}</a></p>
 @endsection
