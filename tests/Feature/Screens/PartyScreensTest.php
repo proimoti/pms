@@ -53,6 +53,20 @@ class PartyScreensTest extends ScreenTestCase
         $this->assertSame(0, Tenant::query()->count());
     }
 
+    /** Адресът („улица“) е до 255 знака (PROJECT.md, „Внос от Access“, 29.11.2026). */
+    public function test_street_may_be_up_to_255_characters(): void
+    {
+        $this->actingAs($this->staff());
+
+        foreach (['owners' => Owner::class, 'tenants' => Tenant::class] as $section => $class) {
+            $this->post("/{$section}", ['kind' => 'individual', 'name' => 'Иван Измислен', 'street' => str_repeat('а', 256)])
+                ->assertSessionHasErrors('street');
+            $this->post("/{$section}", ['kind' => 'individual', 'name' => 'Иван Измислен', 'street' => str_repeat('а', 255)])
+                ->assertSessionHasNoErrors();
+            $this->assertSame(255, mb_strlen($class::query()->sole()->street));
+        }
+    }
+
     public function test_eik_must_be_9_or_13_digits(): void
     {
         $this->actingAs($this->staff());

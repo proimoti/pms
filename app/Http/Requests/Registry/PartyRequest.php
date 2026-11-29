@@ -35,7 +35,7 @@ class PartyRequest extends FormRequest
             'postal_code' => ['nullable', 'string', 'max:10'],
             'city' => ['nullable', 'string', 'max:100'],
             'district' => ['nullable', 'string', 'max:100'],
-            'street' => ['nullable', 'string', 'max:150'],
+            'street' => ['nullable', 'string', 'max:255'],
             'street_number' => ['nullable', 'string', 'max:20'],
             'entrance' => ['nullable', 'string', 'max:20'],
             'floor' => ['nullable', 'string', 'max:20'],

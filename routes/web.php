@@ -69,6 +69,11 @@ Route::middleware('auth')->group(function () {
         Route::post('company/opening/preview', [\App\Http\Controllers\CompanyOpeningController::class, 'preview'])->name('company.opening.preview');
         Route::post('company/opening/confirm', [\App\Http\Controllers\CompanyOpeningController::class, 'confirm'])->name('company.opening.confirm');
         Route::post('company/opening/reverse', [\App\Http\Controllers\CompanyOpeningController::class, 'reverse'])->name('company.opening.reverse');
+        // Внос от Access (28–29.11.2026): администратор на фирмата с право „ЕГН и IBAN“ (проверката е в контролера).
+        Route::get('company/access', [\App\Http\Controllers\CompanyAccessImportController::class, 'show'])->name('company.access');
+        Route::post('company/access/preview', [\App\Http\Controllers\CompanyAccessImportController::class, 'preview'])->name('company.access.preview');
+        Route::post('company/access/confirm', [\App\Http\Controllers\CompanyAccessImportController::class, 'confirm'])->name('company.access.confirm');
+        Route::post('company/access/delete', [\App\Http\Controllers\CompanyAccessImportController::class, 'delete'])->name('company.access.delete');
         Route::get('company/logo',[\App\Http\Controllers\CompanyController::class, 'logo'])->name('company.logo');
         Route::post('company/logo', [\App\Http\Controllers\CompanyController::class, 'uploadLogo'])->name('company.logo.upload');
         Route::post('company/logo/remove', [\App\Http\Controllers\CompanyController::class, 'removeLogo'])->name('company.logo.remove');

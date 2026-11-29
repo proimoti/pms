@@ -11,6 +11,9 @@
     <p class="muted">{{ __('company.intro') }}</p>
     <p><a href="/staff">{{ __('staff.link') }}</a></p>
     <p><a href="/company/export">{{ __('export.settings.link') }}</a></p>
+    @if (auth()->user()->can_view_sensitive)
+        <p><a href="/company/access">{{ __('access.link') }}</a></p>
+    @endif
     <p><a href="/company/opening">{{ __('opening.link') }}</a></p>
 
     @php($f = 'company.fields.')

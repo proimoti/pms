@@ -82,6 +82,20 @@ class PropertyScreensTest extends ScreenTestCase
         $this->get("/properties/{$property->id}")->assertSee('Апартамент')->assertSee('Измислено Лице')->assertSee('ул. Измислена');
     }
 
+    /** Адресът („улица“) е до 255 знака (PROJECT.md, „Внос от Access“, 29.11.2026). */
+    public function test_street_may_be_up_to_255_characters(): void
+    {
+        $type = $this->record(PropertyType::class);
+        $this->actingAs($this->staff());
+
+        $this->post('/properties', ['property_type_id' => $type->id, 'city' => 'София', 'street' => str_repeat('а', 256)])
+            ->assertSessionHasErrors('street');
+        $this->post('/properties', ['property_type_id' => $type->id, 'city' => 'София', 'street' => str_repeat('а', 255)])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(255, mb_strlen(Property::query()->sole()->street));
+    }
+
     public function test_taken_number_shows_an_error_and_nothing_is_created(): void
     {
         $type = $this->record(PropertyType::class);
