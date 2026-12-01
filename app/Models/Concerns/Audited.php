@@ -10,7 +10,8 @@ use Illuminate\Support\Facades\Auth;
  * Записва всяко създаване, промяна, архивиране и връщане от архива в журнала.
  *
  * Полетата в $auditProtected (например IBAN) се отбелязват като сменени,
- * но стойностите им не се записват.
+ * но стойностите им не се записват. Полетата в $auditMasked (поле => 'phone'
+ * или 'email') се записват само в скрит вид (01.12.2026).
  */
 trait Audited
 {
@@ -67,6 +68,12 @@ trait Audited
         foreach ($protected as $field) {
             if (array_key_exists($field, $changes)) {
                 $changes[$field] = ['old' => '[скрито]', 'new' => '[скрито]'];
+            }
+        }
+        $masked = property_exists($this, 'auditMasked') ? $this->auditMasked : [];
+        foreach ($masked as $field => $kind) {
+            if (array_key_exists($field, $changes)) {
+                $changes[$field] = array_map(fn ($value) => \App\Support\Mask::{$kind}($value === null ? null : (string) $value), $changes[$field]);
             }
         }
 

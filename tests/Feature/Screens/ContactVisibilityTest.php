@@ -241,10 +241,10 @@ class ContactVisibilityTest extends ScreenTestCase
             'intended_to' => 'boris@example.test', 'delivered_to' => 'boris@example.test', 'mode' => 'real', 'status' => EmailLog::SENT, 'sent_at' => now()])->save();
 
         $this->actingAs($this->manager);
-        $this->get("/statements/{$statement->id}")->assertOk()->assertSee('boris@example.test');
+        $this->get("/statements/{$statement->id}")->assertOk()->assertSee('bo***@example.test'); // в записа е само скрит вид (01.12.2026)
 
         $this->actingAs($this->readOnlyStaff());
         $this->get("/statements/{$statement->id}")->assertOk()->assertSee(__('statements.send.history'))
-            ->assertDontSee('boris@example.test')->assertSee(__('registry.hidden'));
+            ->assertDontSee('bo***@example.test')->assertSee(__('registry.hidden'));
     }
 }

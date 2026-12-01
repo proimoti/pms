@@ -107,6 +107,50 @@ class PartyScreensTest extends ScreenTestCase
         $this->assertSame(2, Owner::query()->count());
     }
 
+    /**
+     * Подобно име (01.12.2026): главни и малки букви, препинателни знаци и
+     * разменени имена също дават предупреждение; съвсем друго име — не.
+     */
+    public function test_similar_names_warn_too(): void
+    {
+        $this->record(Tenant::class, ['name' => 'Иван Петров Измислен', 'number' => 7]);
+        $this->record(Tenant::class, ['name' => 'Тест Гама ООД', 'number' => 8]);
+        $this->actingAs($this->staff());
+
+        foreach (['Измислен Иван Петров', 'ИВАН петров измислен', 'Тест Гама ООД.', 'Тест „Гама“ ООД', 'тест гама, ООД'] as $name) {
+            $this->from('/tenants/create')->post('/tenants', ['name' => $name])
+                ->assertRedirect('/tenants/create')->assertSessionHas('similar_names');
+        }
+        $this->assertSame(2, Tenant::query()->count());
+
+        $this->post('/tenants', ['name' => 'Иван Петров'])->assertSessionMissing('similar_names');
+        $this->post('/tenants', ['name' => 'Тест Делта ООД'])->assertSessionMissing('similar_names');
+        $this->assertSame(4, Tenant::query()->count());
+    }
+
+    /** Подобно име и в малкия прозорец „+ Нов“ от договора. */
+    public function test_similar_name_warns_in_the_small_window(): void
+    {
+        $this->record(Owner::class, ['name' => 'Иван Петров Измислен', 'number' => 3]);
+        $this->actingAs($this->staff());
+
+        $this->from('/owners/create?popup=1')->post('/owners', ['popup' => '1', 'name' => 'Измислен Иван Петров'])
+            ->assertRedirect('/owners/create?popup=1')->assertSessionHas('similar_names');
+        $this->get('/owners/create?popup=1')->assertSee(__('registry.similar_warning'))->assertSee('№ 3');
+        $this->assertSame(1, Owner::query()->count());
+    }
+
+    /** Където се избира наемател или собственик: номер + име (01.12.2026). */
+    public function test_pickers_show_number_and_name(): void
+    {
+        $this->record(Tenant::class, ['name' => 'Иван Измислен', 'number' => 41]);
+        $this->record(Owner::class, ['name' => 'Иван Измислен', 'number' => 42]);
+        $this->actingAs($this->staff());
+
+        $this->get('/lease-contracts/create')->assertOk()->assertSee('№ 41 Иван Измислен');
+        $this->get('/owner-contracts/create')->assertOk()->assertSee('№ 42 Иван Измислен');
+    }
+
     public function test_search_by_name_number_or_eik(): void
     {
         // Постоянни телефон и имейл: случайните понякога съдържат „31“ и търсенето ги намира.

@@ -21,10 +21,25 @@ abstract class Party extends Model
 
     protected $fillable = ['number', 'name', 'phone', 'email', 'note'];
 
+    /** В журнала телефонът и имейлът са само в скрит вид (01.12.2026). */
+    protected array $auditMasked = ['phone' => 'phone', 'email' => 'email'];
+
     /** По подразбиране служител с „само прикачените имоти“ не ги вижда. Собственикът и наемателят го сменят: виждат се през договорите. */
     protected static function assignedScopeRule(): string|Closure
     {
         return RegistryVisibilityScope::NONE;
+    }
+
+    /**
+     * Ключ за „подобно име“ (01.12.2026): малки букви, без препинателни знаци и
+     * кавички, думите подредени (разменените имена дават същия ключ).
+     */
+    public static function similarityKey(string $name): string
+    {
+        $words = preg_split('/\s+/u', trim((string) preg_replace('/[^\p{L}\p{N}]+/u', ' ', mb_strtolower($name))), -1, PREG_SPLIT_NO_EMPTY);
+        sort($words);
+
+        return implode(' ', $words);
     }
 
     /** Без интервали в началото и края и без двойни интервали вътре. */

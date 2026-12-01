@@ -58,7 +58,7 @@ final class PortalAccess
                     'is_company_admin' => false,
                     'can_view_sensitive' => false,
                 ])->save();
-                UserAudit::write($user, $by, 'created', ['role' => ['old' => null, 'new' => Role::Client->value], 'email' => ['old' => null, 'new' => $email]]);
+                UserAudit::write($user, $by, 'created', ['role' => ['old' => null, 'new' => Role::Client->value], 'email' => ['old' => null, 'new' => Mask::email($email)]]); // скрит вид (01.12.2026)
             }
             if ($user->isStopped()) {
                 throw new LogicException(__('portal.invite.stopped'));

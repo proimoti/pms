@@ -164,7 +164,7 @@ class PortalLoginTest extends TestCase
         $code = $this->mailedCode();
 
         $log = EmailLog::query()->withoutGlobalScopes()->where('kind', 'login_code')->sole();
-        $this->assertSame('ivan@example.test', $log->intended_to);
+        $this->assertSame('iv***@example.test', $log->intended_to); // скрит вид (01.12.2026)
         $this->assertSame($this->company->id, $log->company_id);
         $this->assertStringNotContainsString($code, json_encode($log->getAttributes()));
     }

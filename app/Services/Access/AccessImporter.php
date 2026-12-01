@@ -297,7 +297,12 @@ final class AccessImporter
 
         $changes = [];
         foreach (array_diff_key($values, array_flip(self::AUDIT_SKIPPED)) as $field => $value) {
-            $changes[$field] = ['old' => null, 'new' => $field === 'iban' ? '[скрито]' : $value];
+            // IBAN скрит; телефон и имейл на собственик и наемател — само скрит вид (01.12.2026).
+            $changes[$field] = ['old' => null, 'new' => match (true) {
+                $field === 'iban' => '[скрито]',
+                in_array($table, ['owners', 'tenants'], true) && in_array($field, ['phone', 'email'], true) => \App\Support\Mask::{$field}($value),
+                default => $value,
+            }];
         }
         $this->audit[] = $this->auditRow($table, $id, $changes);
 

@@ -235,6 +235,19 @@ class AccessImportTest extends ScreenTestCase
         $this->nothingSaved();
     }
 
+    /** Телефон и имейл на собствениците и наемателите в журнала на вноса: само скрит вид (01.12.2026). */
+    public function test_import_audit_log_has_no_open_phone_or_email(): void
+    {
+        $this->import();
+        $json = DB::table('audit_log')->whereIn('auditable_type', ['owners', 'tenants'])->pluck('changes')->implode("\n");
+
+        foreach (['0888000002', 'ivan@example.test', '0888000003', 'naemi@example.test'] as $raw) {
+            $this->assertStringNotContainsString($raw, $json);
+        }
+        $this->assertStringContainsString('iv***@example.test', $json);
+        $this->assertStringContainsString('***002', $json);
+    }
+
     public function test_preview_never_shows_the_egn_or_the_iban(): void
     {
         $this->preview()->assertOk()

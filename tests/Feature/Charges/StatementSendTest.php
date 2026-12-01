@@ -104,7 +104,8 @@ class StatementSendTest extends ScreenTestCase
         $this->assertStringStartsWith('%PDF-', $attachment->getBody());
 
         [$log] = $this->logs($this->statement);
-        $this->assertSame(['statement', 'boris@example.test', self::REDIRECT, MailGuard::REDIRECT, EmailLog::SENT, $this->user->id, $this->boris->id],
+        // Адресите в записа — само скрит вид (01.12.2026).
+        $this->assertSame(['statement', 'bo***@example.test', 'of***@example.test', MailGuard::REDIRECT, EmailLog::SENT, $this->user->id, $this->boris->id],
             [$log->kind, $log->intended_to, $log->delivered_to, $log->mode, $log->status, $log->user_id, $log->tenant_id]);
     }
 
@@ -120,7 +121,7 @@ class StatementSendTest extends ScreenTestCase
         $this->assertSame('Борис Измислен', $email->getTo()[0]->getName());
         $this->assertSame(['office@example.test'], array_map(fn ($a) => $a->getAddress(), $email->getReplyTo()));
         $this->assertSame('Тест Алфа ООД', $email->getFrom()[0]->getName());
-        $this->assertSame([MailGuard::REAL, 'boris@example.test', EmailLog::SENT], [$log->mode, $log->delivered_to, $log->status]);
+        $this->assertSame([MailGuard::REAL, 'bo***@example.test', EmailLog::SENT], [$log->mode, $log->delivered_to, $log->status]);
     }
 
     public function test_without_redirect_outside_production_it_only_goes_to_the_log(): void
@@ -250,7 +251,8 @@ class StatementSendTest extends ScreenTestCase
 
         $this->get('/statements?month=2027-01')->assertSee(__('statements.send.status.sent', ['date' => '10.01.2027']));
         $this->get("/statements/{$this->statement->id}")->assertSee(__('statements.send.history'))
-            ->assertSee('boris@example.test')->assertSee(self::REDIRECT)->assertSee(__('statements.send.modes.redirect'));
+            ->assertSee('bo***@example.test')->assertSee('of***@example.test')->assertSee(__('statements.send.modes.redirect')) // скрит вид (01.12.2026)
+            ->assertDontSee('boris@example.test')->assertDontSee(self::REDIRECT);
     }
 
     public function test_logo_is_embedded_in_the_mail(): void

@@ -255,7 +255,7 @@ class InvitationTest extends TestCase
 
         $log = EmailLog::query()->withoutGlobalScopes()->sole();
         $this->assertSame('invitation', $log->kind);
-        $this->assertSame('ivan@example.test', $log->intended_to);
+        $this->assertSame('iv***@example.test', $log->intended_to); // скрит вид (01.12.2026)
         $this->assertSame($this->company->id, $log->company_id);
         $this->assertSame($this->admin->id, $log->user_id);
         $this->assertStringNotContainsString(basename($url), json_encode($log->getAttributes()));

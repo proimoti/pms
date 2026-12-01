@@ -61,8 +61,10 @@ abstract class PartyController extends RegistryController
         $class = $this->modelClass();
 
         if (! $request->boolean('confirm_similar_name')) {
-            $similar = $class::query()->where('name', Party::normalizeName($data['name']))
-                ->get(['id', 'number', 'name'])->toArray();
+            // Подобно име: и главни/малки букви, препинателни знаци, разменени имена (01.12.2026).
+            $key = Party::similarityKey($data['name']);
+            $similar = $class::query()->orderBy('number')->get(['id', 'number', 'name'])
+                ->filter(fn (Party $p) => Party::similarityKey($p->name) === $key)->values()->toArray();
 
             if ($similar !== []) {
                 return back()->withInput()->with('similar_names', $similar);

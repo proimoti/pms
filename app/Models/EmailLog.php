@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Auth;
  * Запис за изпратено (или неизпратено) писмо (PROJECT.md, „PDF и имейл на
  * известията“, 24.11.2026): кое известие, до кого е трябвало да отиде, къде е
  * отишло реално, кога, от кого и с какъв резултат. Без съдържанието. Само
- * добавяне.
+ * добавяне. Адресите — само в скрит вид (01.12.2026).
  */
 class EmailLog extends Model
 {
@@ -31,6 +31,15 @@ class EmailLog extends Model
     public const UPDATED_AT = null;
 
     protected $guarded = ['id', 'company_id', 'user_id'];
+
+    /** Адресите се пазят само в скрит вид (01.12.2026), например iv***@abv.bg. */
+    protected static function booted(): void
+    {
+        static::creating(function (EmailLog $entry) {
+            $entry->intended_to = \App\Support\Mask::email($entry->intended_to);
+            $entry->delivered_to = \App\Support\Mask::email($entry->delivered_to);
+        });
+    }
 
     protected function casts(): array
     {
