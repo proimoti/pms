@@ -2,7 +2,6 @@
 
 @php($isNew = ! $party->exists)
 @php($heading = $isNew ? __('registry.new.'.$section) : __('registry.one.'.$section).' № '.$party->number)
-@php($kind = old('kind', $party->kind?->value ?? 'individual'))
 @section('title', $heading)
 @section('width', 'full')
 
@@ -40,27 +39,16 @@
                 @if ($isNew)<div class="muted">{{ __('registry.number_hint') }}</div>@endif
             </div>
             <div>
-                <label for="kind">{{ __('registry.fields.kind') }} *</label>
-                <select id="kind" name="kind" required>
-                    @foreach (__('registry.kinds') as $value => $label)
-                        <option value="{{ $value }}" @selected($kind === $value)>{{ $label }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
                 <label for="name">{{ __('registry.fields.name') }} *</label>
                 <input id="name" type="text" name="name" value="{{ old('name', $party->name) }}" required>
             </div>
-            <div>
-                <label for="eik">{{ __('registry.fields.eik') }}</label>
-                <input id="eik" type="text" inputmode="numeric" name="eik" value="{{ old('eik', $party->eik) }}">
-                <div class="muted">{{ __('registry.legal_only') }}</div>
-            </div>
-            <div>
-                <label for="manager_name">{{ __('registry.fields.manager_name') }}</label>
-                <input id="manager_name" type="text" name="manager_name" value="{{ old('manager_name', $party->manager_name) }}">
-                <div class="muted">{{ __('registry.legal_only') }}</div>
-            </div>
+            @if ($section === 'tenants') {{-- ЕИК само при наемателя (01.12.2026) --}}
+                <div>
+                    <label for="eik">{{ __('registry.fields.eik') }}</label>
+                    <input id="eik" type="text" inputmode="numeric" name="eik" value="{{ old('eik', $party->eik) }}">
+                    <div class="muted">{{ __('registry.legal_only') }}</div>
+                </div>
+            @endif
             <div>
                 <label for="phone">{{ __('registry.fields.phone') }}</label>
                 <input id="phone" type="text" name="phone" value="{{ old('phone', $party->phone) }}">
@@ -70,15 +58,6 @@
                 <input id="email" type="email" name="email" value="{{ old('email', $party->email) }}">
             </div>
         </div>
-
-        <h2>{{ __('registry.fields.address') }}</h2>
-        <div class="grid">
-            <div>
-                <label for="country">{{ __('registry.fields.country') }}</label>
-                <input id="country" type="text" name="country" maxlength="2" value="{{ old('country', $party->country ?? 'BG') }}">
-            </div>
-        </div>
-        @include('registry.partials.address-fields', ['model' => $party])
 
         <label for="note">{{ __('registry.fields.note') }}</label>
         <textarea id="note" name="note">{{ old('note', $party->note) }}</textarea>

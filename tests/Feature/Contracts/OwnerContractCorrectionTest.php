@@ -135,7 +135,7 @@ class OwnerContractCorrectionTest extends ContractTestCase
         $this->assertSame($right->id, $contract->payeeOn('2026-03-01')->beneficiary->owner_id);
     }
 
-    public function test_owner_correction_keeps_another_payee_and_checks_the_kind(): void
+    public function test_owner_correction_keeps_another_payee(): void
     {
         $other = Beneficiary::factory()->create(['name' => 'Измислен Получател']);
         $individual = $this->owner();
@@ -146,7 +146,10 @@ class OwnerContractCorrectionTest extends ContractTestCase
         $this->contracts->correct($contract, ['owner_id' => $this->owner()->id]);
         $this->assertSame($other->id, $contract->payeeOn('2026-03-01')->beneficiary_id);
 
-        $this->assertRejected(fn () => $this->contracts->correct($contract->fresh(), ['owner_id' => $this->owner('legal')->id]), 'type');
+        // Собственикът няма вид (01.12.2026): всеки собственик става при „Преотдаване“.
+        $third = $this->owner();
+        $this->contracts->correct($contract->fresh(), ['owner_id' => $third->id]);
+        $this->assertSame($third->id, $contract->fresh()->owner_id);
         $this->assertRejected(fn () => $this->contracts->correct($contract->fresh(), ['owner_id' => null]), 'owner_id');
     }
 

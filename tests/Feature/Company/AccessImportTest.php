@@ -279,13 +279,13 @@ class AccessImportTest extends ScreenTestCase
         $broker = Broker::query()->sole();
         $this->assertSame([1, 'Брокер Измислен', '0888000001', 'broker@example.test'], [$broker->number, $broker->name, $broker->phone, $broker->email]);
 
-        // Собствениците: номерата от Access; ЕГН не се внася; ЕИК = юридическо лице.
+        // Собствениците: номерата от Access; без ЕГН_ЕИК и Адрес_ЛК (01.12.2026) — нямат ЕИК, вид и адрес.
         $ivan = Owner::query()->where('number', 1)->sole();
-        $this->assertSame(['Иван Измислен', 'individual', null, 'гр. София, ул. Лична 1', '0888000002', 'ivan@example.test'],
-            [$ivan->name, $ivan->kind->value, $ivan->eik, $ivan->street, $ivan->phone, $ivan->email]);
-        $firm = Owner::query()->where('number', 2)->sole();
-        $this->assertSame(['legal', '123456789', 'Фирма'], [$firm->kind->value, $firm->eik, $firm->note]);
-        $this->assertSame(['individual', null], [Owner::query()->where('number', 4)->sole()->kind->value, Owner::query()->where('number', 4)->sole()->eik]);
+        $this->assertSame(['Иван Измислен', '0888000002', 'ivan@example.test'], [$ivan->name, $ivan->phone, $ivan->email]);
+        foreach (['street', 'eik', 'kind'] as $gone) {
+            $this->assertArrayNotHasKey($gone, $ivan->getAttributes());
+        }
+        $this->assertSame('Фирма', Owner::query()->where('number', 2)->sole()->note);
 
         $tenant = Tenant::query()->where('number', 2)->sole();
         $this->assertSame(['Наемател Фирма ЕАД', 'legal', '1234567890123'], [$tenant->name, $tenant->kind->value, $tenant->eik]);
@@ -527,22 +527,66 @@ class AccessImportTest extends ScreenTestCase
     {
         $long = str_repeat('а', 255);
         $this->set('tblИмоти', 0, 'Адрес', 'гр. София, '.$long);
-        $this->set('tblСобственици', 0, 'Адрес_ЛК', $long);
         $this->import();
 
         $property = Property::query()->where('number', 101)->sole();
         $this->assertSame([$long, 'Бележка за имота'], [$property->street, $property->note]);
-        $this->assertSame($long, Owner::query()->where('number', 1)->value('street'));
     }
 
     public function test_longer_address_is_an_error_and_never_goes_to_the_note(): void
     {
         $this->set('tblИмоти', 0, 'Адрес', str_repeat('а', 256));
         $this->assertError(__('access.errors.too_long', ['max' => 255]));
+    }
 
-        $this->tables = $this->defaultTables();
-        $this->set('tblНаематели', 0, 'Адрес_ЛК', str_repeat('б', 256));
-        $this->assertError(__('access.errors.too_long', ['max' => 255]));
+    /** Адрес_ЛК не се внася и не е нужен (PROJECT.md, т. 8, 01.12.2026): дълъг адрес не е грешка, файл без колоната се приема. */
+    public function test_personal_address_is_not_imported_and_not_required(): void
+    {
+        $this->set('tblНаематели', 0, 'Адрес_ЛК', str_repeat('б', 300));
+        $this->import();
+        $this->assertSame('Наемател Едно', Tenant::query()->where('number', 1)->value('name'));
+        $this->assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('tenants', 'street'));
+    }
+
+    public function test_file_without_the_personal_address_column_is_accepted(): void
+    {
+        foreach (['tblСобственици', 'tblНаематели'] as $table) {
+            $index = array_search('Адрес_ЛК', $this->tables[$table][0], true);
+            array_splice($this->tables[$table][0], $index, 1);
+            foreach ($this->tables[$table][1] as &$row) {
+                array_splice($row, $index, 1);
+            }
+            unset($row);
+        }
+        $this->import();
+        $this->assertSame(4, Owner::query()->count());
+        $this->assertSame(2, Tenant::query()->count());
+    }
+
+    /** ЕГН_ЕИК е попълнена само при фирмите (01.12.2026): ЕГН (10 цифри) вече е предупреждение, без стойността. */
+    public function test_egn_in_the_tenants_file_is_a_warning_and_is_not_imported(): void
+    {
+        $this->preview()->assertOk()->assertSee(__('access.warnings.eik'))
+            ->assertDontSee(self::EGN)->assertDontSee(self::EGN_TENANT)->assertSee(__('access.confirm'));
+
+        $this->set('tblНаематели', 0, 'ЕГН_ЕИК', null);
+        $this->preview()->assertOk()->assertDontSee(__('access.warnings.eik'));
+    }
+
+    /** ЕГН_ЕИК в tblСобственици не се чете (01.12.2026): нито ЕГН, нито странна стойност дават предупреждение; колоната не е нужна. */
+    public function test_owners_egn_eik_column_is_not_read_and_not_required(): void
+    {
+        $this->set('tblНаематели', 0, 'ЕГН_ЕИК', null);
+        $this->preview()->assertOk()->assertDontSee(__('access.warnings.eik')); // в собствениците има ЕГН, ЕИК и „12345“
+
+        $index = array_search('ЕГН_ЕИК', $this->tables['tblСобственици'][0], true);
+        array_splice($this->tables['tblСобственици'][0], $index, 1);
+        foreach ($this->tables['tblСобственици'][1] as &$row) {
+            array_splice($row, $index, 1);
+        }
+        unset($row);
+        $this->import();
+        $this->assertSame(4, Owner::query()->count());
     }
 
     // ---------------------------------------------------------------- анексите
@@ -721,10 +765,12 @@ class AccessImportTest extends ScreenTestCase
         $this->assertError(__('access.errors.rows_overlap', ['number' => 101]));
     }
 
-    public function test_sublease_owner_kind_must_fit_the_type(): void
+    /** Видът на собственика се вижда само от типа на договора (01.12.2026): няма проверка срещу ЕГН_ЕИК. */
+    public function test_sublease_type_is_taken_as_it_is(): void
     {
-        $this->set('tblДУ', 1, 'ID_Тип_ДУ', 3); // Преотдаване, физическо лице, а собственикът е ООД
-        $this->assertError(__('access.errors.owner_kind'));
+        $this->set('tblДУ', 1, 'ID_Тип_ДУ', 3); // Преотдаване, физическо лице; в ЕГН_ЕИК на собственика има ЕИК
+        $this->import();
+        $this->assertSame(\App\Enums\OwnerContractType::SubleaseIndividual, OwnerContract::query()->where('number', 11)->sole()->type);
     }
 
     public function test_missing_links_are_errors(): void

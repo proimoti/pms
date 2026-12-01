@@ -129,6 +129,16 @@ class StatementPdfTest extends ScreenTestCase
         $this->assertStringNotContainsString('BNBGBGSD', $html);
     }
 
+    /** Без адрес на наемателя (PROJECT.md, т. 8, 01.12.2026): не се пази при издаването и не се показва и от по-стари известия. */
+    public function test_tenant_address_is_neither_remembered_nor_shown(): void
+    {
+        $this->assertArrayNotHasKey('address', $this->statement->snapshot['tenant']);
+
+        DB::table('statements')->where('id', $this->statement->id)->update(['snapshot' => json_encode(
+            array_replace_recursive($this->statement->snapshot, ['tenant' => ['address' => 'ул. Стара Измислена 9']]), JSON_UNESCAPED_UNICODE)]);
+        $this->assertStringNotContainsString('ул. Стара Измислена 9', $this->html());
+    }
+
     public function test_without_a_statement_account_there_is_no_payment_account(): void
     {
         BankAccount::query()->sole()->forceFill(['for_statements' => false])->save();
@@ -248,7 +258,7 @@ class StatementPdfTest extends ScreenTestCase
         $property = Property::factory()->create(['company_id' => $this->company->id, 'number' => 130]);
         app(OwnerContractService::class)->create(['type' => \App\Enums\OwnerContractType::Own, 'signed_on' => '2026-01-01', 'lines' => [['property_id' => $property->id]]]);
         auth()->logout();
-        $tenant = Tenant::factory()->create(['company_id' => $this->company->id, 'name' => $name, 'kind' => $kind, 'eik' => $eik ?: null]);
+        $tenant = Tenant::factory()->create(['company_id' => $this->company->id, 'name' => $name, 'eik' => $eik ?: null]); // видът — по ЕИК
         $this->actingAs($this->user);
 
         return app(LeaseContractService::class)->create(['tenant_id' => $tenant->id, 'signed_on' => '2027-01-01', 'lines' => [['property_id' => $property->id, 'rent' => '300']]]);

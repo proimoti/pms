@@ -109,29 +109,15 @@ class OwnerContractTest extends ContractTestCase
         $this->assertRejected(fn () => $this->percentContract([$this->property()], ['owner_id' => null]), 'owner_id');
     }
 
-    public function test_sublease_type_must_match_the_kind_of_the_owner(): void
+    /** Собственикът няма вид (01.12.2026): физическо или юридическо лице се избира само с типа на договора. */
+    public function test_any_owner_can_have_either_sublease_type(): void
     {
-        $individual = $this->owner('individual');
-        $legal = $this->owner('legal');
+        $owner = $this->owner();
 
-        $ok = $this->fixedContract([$this->property()], ['type' => OwnerContractType::SubleaseIndividual, 'owner_id' => $individual->id]);
-        $this->assertSame(OwnerContractType::SubleaseIndividual, $ok->type);
+        $individual = $this->fixedContract([$this->property()], ['type' => OwnerContractType::SubleaseIndividual, 'owner_id' => $owner->id]);
+        $legal = $this->fixedContract([$this->property()], ['type' => OwnerContractType::SubleaseLegal, 'owner_id' => $owner->id]);
 
-        $this->assertRejected(fn () => $this->fixedContract([$this->property()], [
-            'type' => OwnerContractType::SubleaseIndividual, 'owner_id' => $legal->id,
-        ]), 'type');
-        $this->assertRejected(fn () => $this->fixedContract([$this->property()], [
-            'type' => OwnerContractType::SubleaseLegal, 'owner_id' => $individual->id,
-        ]), 'type');
-    }
-
-    public function test_owner_kind_cannot_change_against_a_sublease_contract(): void
-    {
-        $owner = $this->owner('individual');
-        $this->fixedContract([$this->property()], ['type' => OwnerContractType::SubleaseIndividual, 'owner_id' => $owner->id]);
-
-        $this->assertRejected(fn () => $owner->update(['kind' => 'legal', 'eik' => '123456789']), 'kind');
-        $this->assertSame('individual', $owner->fresh()->kind->value);
+        $this->assertSame([OwnerContractType::SubleaseIndividual, OwnerContractType::SubleaseLegal], [$individual->type, $legal->type]);
     }
 
     public function test_type_cannot_be_changed(): void

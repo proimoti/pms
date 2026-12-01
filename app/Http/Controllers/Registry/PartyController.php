@@ -22,10 +22,13 @@ abstract class PartyController extends RegistryController
     protected function applySearch(Builder $query, string $term, string $likeTerm): void
     {
         if (ctype_digit($term)) {
-            $query->orWhere('number', (int) $term)->orWhere('eik', $term);
+            $query->orWhere('number', (int) $term);
+            if ($this->section() === 'tenants') {
+                $query->orWhere('eik', $term); // ЕИК има само наемателят (01.12.2026)
+            }
         }
 
-        foreach (['name', 'phone', 'email', 'city'] as $column) {
+        foreach (['name', 'phone', 'email'] as $column) {
             $query->orWhere($column, 'like', $likeTerm);
         }
     }
@@ -67,8 +70,8 @@ abstract class PartyController extends RegistryController
 
         $party = $class::query()->create($data);
 
-        return $this->created($request, $party,
-            '№ '.$party->number.' '.$party->name.' ('.__('registry.kinds.'.$party->kind->value).')');
+        return $this->created($request, $party, '№ '.$party->number.' '.$party->name
+            .($party instanceof \App\Models\Tenant ? ' ('.__('registry.kinds.'.$party->kind->value).')' : ''));
     }
 
     protected function showRecord(Party $party): View

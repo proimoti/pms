@@ -2,8 +2,6 @@
 
 namespace App\Services\Statements;
 
-use App\Models\Tenant;
-use App\Support\Address;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -40,11 +38,11 @@ final class StatementSnapshot
                 'name' => $company?->name, 'eik' => $company?->eik, 'vat_number' => $company?->vat_number,
                 'address' => $company?->address, 'email' => $company?->email, 'phone' => $company?->phone,
             ],
-            'tenant' => $tenant === null ? ['name' => null, 'kind' => null, 'eik' => null, 'address' => null] : [
+            // Без адрес на наемателя (PROJECT.md, т. 8, 01.12.2026).
+            'tenant' => $tenant === null ? ['name' => null, 'kind' => null, 'eik' => null] : [
                 'name' => $tenant->name,
                 'kind' => $tenant->kind,
                 'eik' => $tenant->kind === 'legal' ? $tenant->eik : null,
-                'address' => Address::format((new Tenant)->forceFill((array) $tenant)) ?: null,
             ],
             'bank' => $bank === null ? null : ['bank_name' => $bank->bank_name, 'iban' => $bank->iban, 'bic' => $bank->bic],
         ];

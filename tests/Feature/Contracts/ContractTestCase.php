@@ -45,9 +45,9 @@ abstract class ContractTestCase extends TestCase
         return Property::factory()->create();
     }
 
-    protected function owner(string $kind = 'individual'): Owner
+    protected function owner(): Owner
     {
-        return $kind === 'legal' ? Owner::factory()->legal()->create() : Owner::factory()->create();
+        return Owner::factory()->create();
     }
 
     /** Договор „Представител, %“ с 10% от 10.01.2026 за дадените имоти. */

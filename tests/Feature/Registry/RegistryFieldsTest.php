@@ -88,38 +88,64 @@ class RegistryFieldsTest extends TestCase
         DB::table('properties')->where('id', $property->id)->update(['broker_id' => $foreignBroker->id]);
     }
 
-    public function test_legal_entity_owner_has_eik_and_manager(): void
+    /** Видът на наемателя се определя по ЕИК (PROJECT.md, т. 8, 01.12.2026): с ЕИК е юридическо лице, без ЕИК — физическо. */
+    public function test_tenant_kind_follows_the_eik(): void
     {
-        $owner = Owner::factory()->legal()->create(['eik' => '000000000', 'manager_name' => 'Измислен Управител'])->fresh();
+        foreach ([Tenant::factory()] as $factory) {
+            $party = $factory->create(['kind' => PartyKind::Individual, 'eik' => '000000000'])->fresh();
+            $this->assertSame([PartyKind::Legal, '000000000'], [$party->kind, $party->eik]);
 
-        $this->assertSame(PartyKind::Legal, $owner->kind);
-        $this->assertSame('000000000', $owner->eik);
-        $this->assertSame('Измислен Управител', $owner->manager_name);
+            $party->update(['eik' => null]);
+            $this->assertSame(PartyKind::Individual, $party->fresh()->kind);
+
+            $party->update(['eik' => '']);
+            $this->assertSame([PartyKind::Individual, null], [$party->fresh()->kind, $party->fresh()->eik]);
+
+            $party = $factory->create(['kind' => PartyKind::Legal, 'eik' => null])->fresh();
+            $this->assertSame(PartyKind::Individual, $party->kind);
+        }
     }
 
-    public function test_database_rejects_eik_or_manager_for_an_individual(): void
+    public function test_database_requires_eik_exactly_for_a_legal_tenant(): void
     {
-        foreach ([Owner::factory(), Tenant::factory()] as $factory) {
-            $party = $factory->create(); // физическо лице по подразбиране
+        foreach ([Tenant::factory()] as $factory) {
+            $individual = $factory->create();
+            $legal = $factory->legal()->create();
 
-            foreach (['eik' => '000000000', 'manager_name' => 'Измислен Управител'] as $field => $value) {
+            foreach ([[$individual, ['eik' => '000000000']], [$individual, ['kind' => 'legal']], [$legal, ['eik' => null]], [$legal, ['kind' => 'individual']]] as [$party, $change]) {
                 try {
-                    DB::table($party->getTable())->where('id', $party->id)->update([$field => $value]);
-                    $this->fail("{$party->getTable()}.{$field} трябваше да бъде отказано при физическо лице.");
+                    DB::table($party->getTable())->where('id', $party->id)->update($change);
+                    $this->fail("{$party->getTable()}: ".json_encode($change).' трябваше да бъде отказано.');
                 } catch (QueryException $e) {
-                    $this->assertStringContainsString('legal_fields_check', $e->getMessage());
+                    $this->assertStringContainsString('kind_eik_check', $e->getMessage());
                 }
             }
         }
     }
 
-    public function test_person_has_full_address_with_country_bulgaria_by_default(): void
+    /** Без адрес (и седалище) и без МОЛ при собствениците и наемателите (01.12.2026). */
+    public function test_owners_and_tenants_have_no_address_or_manager(): void
     {
-        $tenant = Tenant::factory()->create(['city' => 'Пловдив', 'postal_code' => '4000'])->fresh();
+        $gone = ['manager_name', 'country', 'postal_code', 'city', 'district', 'street', 'street_number', 'entrance', 'floor', 'apartment'];
+        foreach (['owners', 'tenants'] as $table) {
+            foreach ($gone as $column) {
+                $this->assertFalse(\Illuminate\Support\Facades\Schema::hasColumn($table, $column), "{$table}.{$column}");
+            }
+        }
+        $this->assertSame([], array_intersect($gone, (new Owner)->getFillable()));
+        $this->assertSame([], array_intersect($gone, (new Tenant)->getFillable()));
+    }
 
-        $this->assertSame('BG', $tenant->country);
-        $this->assertSame('Пловдив', $tenant->city);
-        $this->assertSame('4000', $tenant->postal_code);
+    /** Собствениците нямат ЕИК и вид (01.12.2026): вижда се само от типа на договора за управление. */
+    public function test_owners_have_no_eik_and_no_kind(): void
+    {
+        foreach (['eik', 'kind'] as $column) {
+            $this->assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('owners', $column), "owners.{$column}");
+            $this->assertTrue(\Illuminate\Support\Facades\Schema::hasColumn('tenants', $column), "tenants.{$column}");
+        }
+        $this->assertNotContains('eik', (new Owner)->getFillable());
+        $owner = Owner::factory()->create(['name' => 'Тест Собственик ООД'])->fresh();
+        $this->assertSame(['Тест Собственик ООД', null], [$owner->name, $owner->getAttribute('kind')]);
     }
 
     public function test_names_are_not_unique(): void

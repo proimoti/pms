@@ -5,7 +5,6 @@ namespace App\Services\Demo;
 use App\Enums\AccessLevel;
 use App\Enums\ChargeType;
 use App\Enums\OwnerContractType;
-use App\Enums\PartyKind;
 use App\Enums\PaymentMethod;
 use App\Enums\PropertyScope;
 use App\Enums\Role;
@@ -144,23 +143,23 @@ class DemoCompanyBuilder
         }
     }
 
-    /** @return array<string, Owner> */
+    /** @return array<string, Owner> Собствениците нямат вид: вижда се от типа на договора (01.12.2026). */
     private function owners(): array
     {
         $owners = [];
         foreach ([
-            'percent' => ['Георги Измислен', PartyKind::Individual],
-            'fixed' => ['Стефка Измислена', PartyKind::Individual],
-            'sublease_individual' => ['Петко Измислен', PartyKind::Individual],
-            'sublease_legal' => ['Тест Делта ООД', PartyKind::Legal],
-            'fixed_from_10' => ['Ваня Измислена', PartyKind::Individual],
-            'partial' => ['Камен Измислен', PartyKind::Individual],
-            'extra_1' => ['Нина Измислена', PartyKind::Individual],
-            'extra_2' => ['Тест Гама ЕООД', PartyKind::Legal],
-            'extra_3' => ['Огнян Измислен', PartyKind::Individual],
-            'extra_4' => ['Цвета Измислена', PartyKind::Individual],
-        ] as $key => [$name, $kind]) {
-            $owners[$key] = $this->party(new Owner, $name, $kind);
+            'percent' => 'Георги Измислен',
+            'fixed' => 'Стефка Измислена',
+            'sublease_individual' => 'Петко Измислен',
+            'sublease_legal' => 'Тест Делта ООД',
+            'fixed_from_10' => 'Ваня Измислена',
+            'partial' => 'Камен Измислен',
+            'extra_1' => 'Нина Измислена',
+            'extra_2' => 'Тест Гама ЕООД',
+            'extra_3' => 'Огнян Измислен',
+            'extra_4' => 'Цвета Измислена',
+        ] as $key => $name) {
+            $owners[$key] = $this->party(new Owner, $name);
         }
 
         return $owners;
@@ -172,8 +171,7 @@ class DemoCompanyBuilder
         $names = ['Петър Измислен', 'Мария Измислена', 'Иван Измислен', 'Елена Измислена', 'Тест Сигма ООД',
             'Христо Измислен', 'Даря Измислена', 'Тест Омега ЕООД', 'Калин Измислен', 'Зоя Измислена', 'Любо Измислен'];
 
-        return array_map(fn (string $name) => $this->party(new Tenant, $name,
-            str_starts_with($name, 'Тест ') ? PartyKind::Legal : PartyKind::Individual), $names);
+        return array_map(fn (string $name) => $this->party(new Tenant, $name, str_starts_with($name, 'Тест ')), $names);
     }
 
     /** Бенефициенти, различни от собствениците (с измислен IBAN с вярна контролна сума). */
@@ -394,18 +392,19 @@ class DemoCompanyBuilder
         ]);
     }
 
-    private function party(Owner|Tenant $party, string $name, PartyKind $kind): Owner|Tenant
+    /** Без адрес и МОЛ; ЕИК само при наемател-фирма, видът му следва ЕИК (01.12.2026). */
+    private function party(Owner|Tenant $party, string $name, bool $legal = false): Owner|Tenant
     {
         static $phone = 0;
         $phone++;
 
-        return $this->save($party, [
-            'kind' => $kind, 'name' => $name, 'country' => 'BG', 'city' => 'София', 'street' => 'ул. Измислена',
-            'street_number' => (string) $phone, 'phone' => '0888 100 '.str_pad((string) $phone, 3, '0', STR_PAD_LEFT),
-            'email' => 'party-'.$this->company->id.'-'.$phone.'@example.test',
-            'eik' => $kind === PartyKind::Legal ? '8'.str_pad((string) ($this->company->id * 100 + $phone), 8, '0', STR_PAD_LEFT) : null,
-            'manager_name' => $kind === PartyKind::Legal ? 'Управител Измислен' : null,
-        ]);
+        $attributes = ['name' => $name, 'phone' => '0888 100 '.str_pad((string) $phone, 3, '0', STR_PAD_LEFT),
+            'email' => 'party-'.$this->company->id.'-'.$phone.'@example.test'];
+        if ($legal) {
+            $attributes['eik'] = '8'.str_pad((string) ($this->company->id * 100 + $phone), 8, '0', STR_PAD_LEFT);
+        }
+
+        return $this->save($party, $attributes);
     }
 
     /** Записва нов запис в демо фирмата. */

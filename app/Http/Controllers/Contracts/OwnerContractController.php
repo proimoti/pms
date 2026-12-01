@@ -63,7 +63,7 @@ class OwnerContractController extends RegistryController
         return view('contracts.owner.create', [
             'types' => OwnerContractType::cases(),
             'methods' => PaymentMethod::cases(),
-            'owners' => Owner::query()->active()->orderBy('name')->get(['id', 'number', 'name', 'kind']),
+            'owners' => Owner::query()->active()->orderBy('name')->get(['id', 'number', 'name']),
             'beneficiaries' => Beneficiary::query()->active()->orderBy('name')->get(['id', 'name', 'owner_id']),
             'properties' => Property::query()->active()->orderBy('number')->get(),
             'lineCount' => max(self::EMPTY_LINES, count((array) $request->old('lines', []))),
@@ -219,7 +219,7 @@ class OwnerContractController extends RegistryController
         return view('contracts.owner.correct', [
             'contract' => $contract,
             'annexNumbers' => $contract->annexes->pluck('number', 'id'),
-            'owners' => Owner::query()->active()->orderBy('name')->get(['id', 'number', 'name', 'kind']),
+            'owners' => Owner::query()->active()->orderBy('name')->get(['id', 'number', 'name']),
             'properties' => Property::query()->active()->orderBy('number')->get(),
             'beneficiaries' => Beneficiary::query()->active()->orderBy('name')->get(['id', 'name', 'owner_id']),
             'methods' => PaymentMethod::cases(),

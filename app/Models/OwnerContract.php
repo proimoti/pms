@@ -44,7 +44,6 @@ class OwnerContract extends Model
     {
         static::saving(function (OwnerContract $contract) {
             $contract->calculation = $contract->type->calculation();
-            $contract->ensureOwnerKindFitsType();
         });
 
         static::updating(function (OwnerContract $contract) {
@@ -54,23 +53,6 @@ class OwnerContract extends Model
         });
     }
 
-    public function ensureOwnerKindFitsType(): void
-    {
-        $required = $this->type->requiredOwnerKind();
-        if ($required === null || $this->owner_id === null) {
-            return;
-        }
-
-        $owner = Owner::query()->withoutGlobalScopes()
-            ->where('company_id', $this->company_id)->find($this->owner_id);
-
-        if ($owner !== null && $owner->kind !== $required) {
-            throw ValidationException::withMessages(['type' => __('contracts.messages.owner_kind_mismatch', [
-                'type' => __('contracts.types.'.$this->type->value),
-                'kind' => mb_strtolower(__('registry.kinds.'.$required->value)),
-            ])]);
-        }
-    }
 
     public function owner(): BelongsTo
     {

@@ -35,7 +35,6 @@
                 <div style="color: #5b6472;">{{ __($p.'tenant') }}</div>
                 <div style="font-weight: bold;">{{ $tenant['name'] ?? '' }}</div>
                 @if (! empty($tenant['eik']))<div>{{ __($p.'eik') }} {{ $tenant['eik'] }}</div>@endif
-                @if (! empty($tenant['address']))<div>{{ $tenant['address'] }}</div>@endif
             </td>
             <td style="vertical-align: top;">
                 <div style="color: #5b6472;">{{ __($p.'contract') }}</div>

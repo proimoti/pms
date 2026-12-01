@@ -20,8 +20,10 @@ use Illuminate\Support\Facades\DB;
  * Правилата накратко:
  * - номерата от Access се запазват (имот, собственик, наемател, бенефициент,
  *   брокер → отговорно лице, договор за управление, договор за наем);
- * - ЕГН_ЕИК: 9 или 13 цифри = юридическо лице с ЕИК; 10 цифри = физическо лице,
- *   стойността не се внася; друго = физическо лице, без номер (жълто);
+ * - наематели: ЕГН_ЕИК е попълнена само при фирмите (01.12.2026): 9 или 13
+ *   цифри = юридическо лице с ЕИК; друго (и ЕГН) = физическо лице, стойността
+ *   не се внася (жълто); собственици: ЕГН_ЕИК не се чете (нямат ЕИК и вид —
+ *   вижда се от типа на договора); Адрес_ЛК не се внася и не е нужна;
  * - адрес на имот: град „София“, от началото се маха „София“ / „гр. София“;
  * - редовете от детайлите за един имот в един договор, подредени по
  *   Дата_Начало: първият е редът на договора, промяна (сума) е анекс от
@@ -181,20 +183,21 @@ final class AccessPlan
             if ($id === null || ! $this->unique($key, $row, $idColumn, $id, $key)) {
                 continue;
             }
-            // ЕГН не се внася: от ЕГН_ЕИК се взима само ЕИК (9 или 13 цифри).
-            $code = preg_replace('/\s+/', '', (string) preg_replace('/^BG/i', '', trim($row['ЕГН_ЕИК'])));
-            $kind = 'individual';
-            $eik = null;
-            if ($code !== '' && ctype_digit($code) && in_array(strlen($code), [9, 13], true)) {
-                [$kind, $eik] = ['legal', $code];
-            } elseif ($code !== '' && ! (ctype_digit($code) && strlen($code) === 10)) {
-                $this->warning($key, $row, 'ЕГН_ЕИК', 'eik');
+            $party = ['number' => $id, 'name' => $this->text($key, $row, $nameColumn, 255, true)];
+            if ($key === 'tenants') {
+                // ЕГН не се внася: от ЕГН_ЕИК се взима само ЕИК (9 или 13 цифри); всичко друго е предупреждение (01.12.2026).
+                $code = preg_replace('/\s+/', '', (string) preg_replace('/^BG/i', '', trim($row['ЕГН_ЕИК'])));
+                $party += ['kind' => 'individual', 'eik' => null];
+                if ($code !== '' && ctype_digit($code) && in_array(strlen($code), [9, 13], true)) {
+                    $party = ['kind' => 'legal', 'eik' => $code] + $party;
+                } elseif ($code !== '') {
+                    $this->warning($key, $row, 'ЕГН_ЕИК', 'eik');
+                }
             }
             $note = $this->text($key, $row, 'Бележка', null);
-            $street = $this->address($key, $row, 'Адрес_ЛК', trim($row['Адрес_ЛК']));
 
-            $this->plan[$key][$id] = ['number' => $id, 'kind' => $kind, 'name' => $this->text($key, $row, $nameColumn, 255, true), 'eik' => $eik,
-                'street' => $street, 'phone' => $this->text($key, $row, 'Телефон', 50), 'email' => $this->text($key, $row, 'Email', 255), 'note' => $note];
+            $this->plan[$key][$id] = $party + [
+                'phone' => $this->text($key, $row, 'Телефон', 50), 'email' => $this->text($key, $row, 'Email', 255), 'note' => $note];
         }
     }
 
@@ -242,9 +245,6 @@ final class AccessPlan
                 $owner = null;
             } elseif ($owner === null && $type !== null && $type !== OwnerContractType::Own) {
                 $this->error('owner_contracts', $row, 'ID_Собственик', 'owner_required');
-            }
-            if ($owner !== null && ($kind = $type?->requiredOwnerKind()) !== null && $this->plan['owners'][$owner]['kind'] !== $kind->value) {
-                $this->error('owner_contracts', $row, 'ID_Тип_ДУ', 'owner_kind');
             }
 
             $method = null;

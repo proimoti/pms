@@ -26,7 +26,7 @@
             @endif
             @foreach ($owners as $owner)
                 <option value="{{ $owner->id }}" @selected((string) old('owner_id', $contract->owner_id) === (string) $owner->id)>
-                    № {{ $owner->number }} {{ $owner->name }} ({{ __('registry.kinds.'.$owner->kind->value) }})
+                    № {{ $owner->number }} {{ $owner->name }}
                 </option>
             @endforeach
         </select>

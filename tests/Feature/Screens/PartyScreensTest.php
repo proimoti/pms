@@ -16,54 +16,69 @@ class PartyScreensTest extends ScreenTestCase
         $this->actingAs($this->staff());
 
         foreach (self::SECTIONS as $section => $class) {
-            $response = $this->post("/{$section}", [
-                'kind' => 'individual', 'name' => 'Иван Измислен', 'city' => 'София', 'phone' => '0888000000',
-            ]);
+            $response = $this->post("/{$section}", ['name' => 'Иван Измислен', 'phone' => '0888000000']);
 
             $party = $class::query()->sole();
             $response->assertRedirect("/{$section}/{$party->id}");
             $this->assertSame(1, $party->number);
-            $this->assertSame('BG', $party->country);
-            $this->get("/{$section}/{$party->id}")->assertSee('Иван Измислен')->assertSee('Физическо лице');
+            $this->get("/{$section}/{$party->id}")->assertSee('Иван Измислен');
         }
+        $this->assertSame(PartyKind::Individual, Tenant::query()->sole()->kind);
+        $this->get('/tenants/'.Tenant::query()->sole()->id)->assertSee('Физическо лице');
     }
 
-    public function test_staff_creates_a_legal_entity_with_eik_and_manager(): void
+    /** Наемател: с ЕИК е юридическо лице; видът не се избира (PROJECT.md, т. 8, 01.12.2026). */
+    public function test_eik_makes_a_legal_tenant(): void
     {
         $this->actingAs($this->staff());
 
-        $this->post('/owners', [
-            'kind' => 'legal', 'name' => 'Тест Гама ООД', 'eik' => '000000000', 'manager_name' => 'Измислен Управител',
-        ])->assertSessionHasNoErrors();
+        $this->post('/tenants', ['name' => 'Тест Гама ООД', 'eik' => '000000000'])->assertSessionHasNoErrors();
+        $tenant = Tenant::query()->sole();
+        $this->assertSame([PartyKind::Legal, '000000000'], [$tenant->kind, $tenant->eik]);
+        $this->get("/tenants/{$tenant->id}")->assertSee('Юридическо лице')->assertSee('000000000');
 
+        // Изпратеният вид не се взима предвид: без ЕИК е физическо лице.
+        $this->post('/tenants', ['kind' => 'legal', 'name' => 'Тест Делта ООД'])->assertSessionHasNoErrors();
+        $this->assertSame(PartyKind::Individual, Tenant::query()->where('name', 'Тест Делта ООД')->sole()->kind);
+
+        // Махнат ЕИК: става физическо лице.
+        $this->put("/tenants/{$tenant->id}", ['number' => $tenant->number, 'name' => 'Тест Гама ООД', 'eik' => ''])->assertSessionHasNoErrors();
+        $this->assertSame([PartyKind::Individual, null], [$tenant->fresh()->kind, $tenant->fresh()->eik]);
+    }
+
+    /** Собственик: без ЕИК и вид (01.12.2026) — няма ги във формата и картата, изпратени не се пазят. */
+    public function test_owner_has_no_eik_and_no_kind(): void
+    {
+        $this->actingAs($this->staff());
+
+        $this->get('/owners/create')->assertOk()->assertDontSee('name="eik"', false)->assertDontSee(__('registry.fields.eik'));
+        $this->post('/owners', ['name' => 'Тест Гама ООД', 'eik' => '000000000', 'kind' => 'legal'])->assertSessionHasNoErrors();
         $owner = Owner::query()->sole();
-        $this->assertSame(PartyKind::Legal, $owner->kind);
-        $this->assertSame('000000000', $owner->eik);
+        $this->assertArrayNotHasKey('eik', $owner->getAttributes());
+        $this->get("/owners/{$owner->id}")->assertOk()->assertDontSee('000000000')
+            ->assertDontSee(__('registry.fields.kind'))->assertDontSee(__('registry.fields.eik'))
+            ->assertDontSee('Юридическо лице')->assertDontSee('Физическо лице');
+        $this->get("/owners/{$owner->id}/edit")->assertOk()->assertDontSee('name="eik"', false);
     }
 
-    public function test_eik_and_manager_are_refused_for_an_individual(): void
+    /** Без адрес и МОЛ (01.12.2026): формата и картата нямат такива полета, изпратените не се пазят. */
+    public function test_no_address_and_no_manager(): void
     {
         $this->actingAs($this->staff());
 
-        $this->post('/tenants', ['kind' => 'individual', 'name' => 'Иван Измислен', 'eik' => '000000000'])
-            ->assertSessionHasErrors('eik');
-        $this->post('/tenants', ['kind' => 'individual', 'name' => 'Иван Измислен', 'manager_name' => 'Някой'])
-            ->assertSessionHasErrors('manager_name');
+        foreach (self::SECTIONS as $section => $class) {
+            $form = $this->get("/{$section}/create")->assertOk();
+            foreach (['kind', 'manager_name', 'country', 'postal_code', 'city', 'street', 'street_number', 'apartment'] as $field) {
+                $form->assertDontSee('name="'.$field.'"', false);
+            }
+            $form->assertDontSee(__('registry.fields.manager_name'))->assertDontSee(__('registry.fields.address'));
 
-        $this->assertSame(0, Tenant::query()->count());
-    }
-
-    /** Адресът („улица“) е до 255 знака (PROJECT.md, „Внос от Access“, 29.11.2026). */
-    public function test_street_may_be_up_to_255_characters(): void
-    {
-        $this->actingAs($this->staff());
-
-        foreach (['owners' => Owner::class, 'tenants' => Tenant::class] as $section => $class) {
-            $this->post("/{$section}", ['kind' => 'individual', 'name' => 'Иван Измислен', 'street' => str_repeat('а', 256)])
-                ->assertSessionHasErrors('street');
-            $this->post("/{$section}", ['kind' => 'individual', 'name' => 'Иван Измислен', 'street' => str_repeat('а', 255)])
+            $this->post("/{$section}", ['name' => 'Тест Фирма ООД', 'manager_name' => 'Някой', 'city' => 'София', 'street' => 'ул. Измислена'])
                 ->assertSessionHasNoErrors();
-            $this->assertSame(255, mb_strlen($class::query()->sole()->street));
+            $party = $class::query()->sole();
+            $this->assertArrayNotHasKey('street', $party->getAttributes());
+            $this->get("/{$section}/{$party->id}")->assertDontSee('Някой')->assertDontSee('ул. Измислена')
+                ->assertDontSee(__('registry.fields.manager_name'))->assertDontSee(__('registry.fields.address'));
         }
     }
 
@@ -71,7 +86,7 @@ class PartyScreensTest extends ScreenTestCase
     {
         $this->actingAs($this->staff());
 
-        $this->post('/owners', ['kind' => 'legal', 'name' => 'Тест ООД', 'eik' => '123'])->assertSessionHasErrors('eik');
+        $this->post('/tenants', ['name' => 'Тест ООД', 'eik' => '123'])->assertSessionHasErrors('eik');
     }
 
     public function test_same_name_shows_a_warning_before_creating_a_second_record(): void
@@ -80,14 +95,14 @@ class PartyScreensTest extends ScreenTestCase
         $this->actingAs($this->staff());
 
         $this->from('/owners/create')
-            ->post('/owners', ['kind' => 'individual', 'name' => '  иван   ИЗМИСЛЕН '])
+            ->post('/owners', ['name' => '  иван   ИЗМИСЛЕН '])
             ->assertRedirect('/owners/create')
             ->assertSessionHas('similar_names');
         $this->assertSame(1, Owner::query()->count());
 
         $this->get('/owners/create')->assertSee('Вече има запис с подобно име')->assertSee('№ 4');
 
-        $this->post('/owners', ['kind' => 'individual', 'name' => 'Иван Измислен', 'confirm_similar_name' => '1'])
+        $this->post('/owners', ['name' => 'Иван Измислен', 'confirm_similar_name' => '1'])
             ->assertSessionHasNoErrors();
         $this->assertSame(2, Owner::query()->count());
     }
@@ -95,9 +110,9 @@ class PartyScreensTest extends ScreenTestCase
     public function test_search_by_name_number_or_eik(): void
     {
         // Постоянни телефон и имейл: случайните понякога съдържат „31“ и търсенето ги намира.
-        $fixed = ['phone' => '0888000000', 'street_number' => '1'];
+        $fixed = ['phone' => '0888000000'];
         $this->record(Tenant::class, ['name' => 'Мария Измислена', 'number' => 31, 'email' => 'maria@example.test'] + $fixed);
-        $this->record(Tenant::class, ['kind' => 'legal', 'name' => 'Тест Делта ООД', 'eik' => '111111111', 'email' => 'delta@example.test'] + $fixed);
+        $this->record(Tenant::class, ['name' => 'Тест Делта ООД', 'eik' => '111111111', 'email' => 'delta@example.test'] + $fixed);
         $this->actingAs($this->staff());
 
         $this->get('/tenants?q=Мария')->assertSee('Мария Измислена')->assertDontSee('Тест Делта ООД');
@@ -119,7 +134,7 @@ class PartyScreensTest extends ScreenTestCase
         $tenant = $this->record(Tenant::class, ['name' => 'Старо Име']);
         $this->actingAs($this->staff());
 
-        $this->put("/tenants/{$tenant->id}", ['number' => $tenant->number, 'kind' => 'individual', 'name' => 'Ново Име'])
+        $this->put("/tenants/{$tenant->id}", ['number' => $tenant->number, 'name' => 'Ново Име'])
             ->assertRedirect("/tenants/{$tenant->id}");
         $this->assertSame('Ново Име', $tenant->fresh()->name);
 

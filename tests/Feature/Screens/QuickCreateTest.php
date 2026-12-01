@@ -95,13 +95,13 @@ class QuickCreateTest extends ScreenTestCase
     {
         $this->actingAs($this->staff());
 
-        $response = $this->post('/owners', ['popup' => '1', 'kind' => 'individual', 'name' => 'Иван Измислен', 'country' => 'BG'])
+        $response = $this->post('/owners', ['popup' => '1', 'name' => 'Иван Измислен'])
             ->assertOk()->assertSee('postMessage', false);
         $owner = Owner::query()->sole();
         $response->assertSee('"id":'.$owner->id, false)->assertSee('"section":"owners"', false)
             ->assertSee('Иван Измислен', false);
 
-        $this->post('/tenants', ['popup' => '1', 'kind' => 'legal', 'name' => 'Тест Гама ООД', 'country' => 'BG'])
+        $this->post('/tenants', ['popup' => '1', 'name' => 'Тест Гама ООД', 'eik' => '000000000'])
             ->assertOk()->assertSee('"section":"tenants"', false)->assertSee('Тест Гама ООД', false);
     }
 
@@ -114,7 +114,7 @@ class QuickCreateTest extends ScreenTestCase
 
         // Подобно име: предупреждението също е в прозореца.
         $this->record(Owner::class, ['name' => 'Иван Измислен']);
-        $this->from('/owners/create?popup=1')->post('/owners', ['popup' => '1', 'kind' => 'individual', 'name' => 'Иван Измислен', 'country' => 'BG'])
+        $this->from('/owners/create?popup=1')->post('/owners', ['popup' => '1', 'name' => 'Иван Измислен'])
             ->assertRedirect('/owners/create?popup=1');
         $this->get('/owners/create?popup=1')->assertDontSee('<nav class="side"', false);
         $this->assertSame(1, Owner::query()->count());
@@ -124,7 +124,7 @@ class QuickCreateTest extends ScreenTestCase
     {
         $this->actingAs($this->staff());
 
-        $this->post('/owners', ['kind' => 'individual', 'name' => 'Иван Измислен', 'country' => 'BG'])
+        $this->post('/owners', ['name' => 'Иван Измислен'])
             ->assertRedirect('/owners/'.Owner::query()->sole()->id);
     }
 }

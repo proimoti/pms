@@ -24,13 +24,4 @@ enum OwnerContractType: string
         };
     }
 
-    /** Какъв трябва да е собственикът при преотдаване (т. 9.1). Null = без изискване. */
-    public function requiredOwnerKind(): ?PartyKind
-    {
-        return match ($this) {
-            self::SubleaseIndividual => PartyKind::Individual,
-            self::SubleaseLegal => PartyKind::Legal,
-            default => null,
-        };
-    }
 }

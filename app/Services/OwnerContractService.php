@@ -69,9 +69,6 @@ class OwnerContractService extends ContractService
             $signedOn = $this->attempt(fn () => $this->date($data['signed_on'] ?? null, 'signed_on', 'signed_on_required'));
             $endOn = $this->attempt(fn () => isset($data['end_on']) ? $this->date($data['end_on'], 'end_on', 'signed_on_required') : null);
             $owner = $this->attempt(fn () => $this->owner($companyId, $type, $data['owner_id'] ?? null));
-            if ($owner !== null) {
-                $this->attempt(fn () => $this->blank($companyId, ['type' => $type, 'owner_id' => $owner->id])->ensureOwnerKindFitsType());
-            }
             $percent = $this->attempt(fn () => $this->percent($calculation, $data['commission_percent'] ?? null));
             [$beneficiaryId, $method] = $this->attempt(
                 fn () => $this->payee($companyId, $calculation, $data['beneficiary_id'] ?? null, $data['payment_method'] ?? null),
