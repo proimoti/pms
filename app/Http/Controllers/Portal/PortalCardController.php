@@ -35,7 +35,7 @@ class PortalCardController extends Controller
             if ($action === 'invite') {
                 $result = PortalAccess::invite($party, $request->user());
 
-                return redirect($back)->with('status', __('portal.invite.'.$result, ['email' => mb_strtolower(trim((string) $party->email))]));
+                return redirect($back)->with('status', __('portal.invite.'.$result, ['email' => \App\Support\Contacts::canSee($request->user(), $party) ? mb_strtolower(trim((string) $party->email)) : __('registry.hidden')]));
             }
 
             $user = PortalAccess::userFor($party) ?? abort(404);

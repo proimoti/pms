@@ -28,7 +28,8 @@ abstract class PartyController extends RegistryController
             }
         }
 
-        foreach (['name', 'phone', 'email'] as $column) {
+        // По телефон и имейл търси само който може да ги вижда (01.12.2026).
+        foreach (\App\Support\Contacts::mayView(auth()->user()) ? ['name', 'phone', 'email'] : ['name'] as $column) {
             $query->orWhere($column, 'like', $likeTerm);
         }
     }
@@ -107,7 +108,11 @@ abstract class PartyController extends RegistryController
 
     protected function updateRecord(PartyRequest $request, Party $party): RedirectResponse
     {
-        $party->update($request->validated());
+        $data = $request->validated();
+        if (! \App\Support\Contacts::canSee($request->user(), $party)) {
+            unset($data['phone'], $data['email']); // без право не се виждат и не се сменят
+        }
+        $party->update($data);
 
         return redirect("/{$this->section()}/{$party->id}")->with('status', __('registry.saved'));
     }

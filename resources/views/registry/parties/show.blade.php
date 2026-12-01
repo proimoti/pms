@@ -14,8 +14,9 @@
                 <dt>{{ __('registry.fields.eik') }}</dt><dd>{{ $party->eik }}</dd>
             @endif
         @endif
-        <dt>{{ __('registry.fields.phone') }}</dt><dd>{{ $party->phone ?? __('registry.none') }}</dd>
-        <dt>{{ __('registry.fields.email') }}</dt><dd>{{ $party->email ?? __('registry.none') }}</dd>
+        {{-- Телефон и имейл само за тези с право (01.12.2026), иначе „скрито“. --}}
+        <dt>{{ __('registry.fields.phone') }}</dt><dd>{{ \App\Support\Contacts::show(auth()->user(), $party, 'phone') ?? __('registry.none') }}</dd>
+        <dt>{{ __('registry.fields.email') }}</dt><dd>{{ \App\Support\Contacts::show(auth()->user(), $party, 'email') ?? __('registry.none') }}</dd>
         <dt>{{ __('registry.fields.note') }}</dt><dd style="white-space: pre-line;">{{ $party->note ?? __('registry.none') }}</dd>
     </dl>
 

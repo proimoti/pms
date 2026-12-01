@@ -15,7 +15,9 @@
             <input id="days" type="number" name="days" min="1" max="365" value="{{ $days }}" style="max-width: 120px;">
         </div>
         <button type="submit" class="secondary">{{ __('reports.show') }}</button>
-        <a class="button" style="margin-top: 0;" href="/reports/expiring?{{ http_build_query(['days' => $days, 'export' => 'xlsx']) }}">{{ __('reports.download') }}</a>
+        @if (\App\Support\Contacts::mayView(auth()->user())) {{-- Excel с контакти само с право (01.12.2026) --}}
+            <a class="button" style="margin-top: 0;" href="/reports/expiring?{{ http_build_query(['days' => $days, 'export' => 'xlsx']) }}">{{ __('reports.download') }}</a>
+        @endif
     </form>
 
     @if ($rows === [])
@@ -38,12 +40,12 @@
                         <td>
                             @if ($row['contract']->tenant)
                                 <a href="/tenants/{{ $row['contract']->tenant->id }}">{{ $row['contract']->tenant->name }}</a>
-                                <div class="muted">{{ $row['contract']->tenant->phone }} {{ $row['contract']->tenant->email }}</div>
+                                <div class="muted">{{ \App\Support\Contacts::show(auth()->user(), $row['contract']->tenant, 'phone') }} {{ \App\Support\Contacts::show(auth()->user(), $row['contract']->tenant, 'email') }}</div>
                             @endif
                         </td>
                         <td>
                             @foreach ($row['owners'] as $owner)
-                                <div><a href="/owners/{{ $owner->id }}">{{ $owner->name }}</a> <span class="muted">{{ $owner->phone }} {{ $owner->email }}</span></div>
+                                <div><a href="/owners/{{ $owner->id }}">{{ $owner->name }}</a> <span class="muted">{{ \App\Support\Contacts::show(auth()->user(), $owner, 'phone') }} {{ \App\Support\Contacts::show(auth()->user(), $owner, 'email') }}</span></div>
                             @endforeach
                         </td>
                         <td>{{ Format::date($row['end_on']) }}</td>

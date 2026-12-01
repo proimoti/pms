@@ -85,11 +85,12 @@
                 <tr><th>{{ __($sf.'date') }}</th><th>{{ __($sf.'intended') }}</th><th>{{ __($sf.'delivered') }}</th><th>{{ __($sf.'mode') }}</th><th>{{ __($sf.'result') }}</th><th>{{ __($sf.'user') }}</th></tr>
                 </thead>
                 <tbody>
+                @php($seeEmail = \App\Support\Contacts::canSee(auth()->user(), $statement->tenant)) {{-- имейлът само с право (01.12.2026) --}}
                 @foreach ($sends as $log)
                     <tr>
                         <td class="nowrap">{{ $log->sent_at->format('d.m.Y H:i') }}</td>
-                        <td>{{ $log->intended_to ?? __('registry.none') }}</td>
-                        <td>{{ $log->delivered_to ?? __('registry.none') }}</td>
+                        <td>{{ $log->intended_to === null ? __('registry.none') : ($seeEmail ? $log->intended_to : __('registry.hidden')) }}</td>
+                        <td>{{ $log->delivered_to === null ? __('registry.none') : ($seeEmail ? $log->delivered_to : __('registry.hidden')) }}</td>
                         <td>{{ $log->mode ? __('statements.send.modes.'.$log->mode) : __('registry.none') }}</td>
                         <td>{{ __('statements.send.results.'.$log->status) }}@if ($log->error) <div class="muted">{{ $log->error }}</div>@endif</td>
                         <td>{{ $log->user?->name }}</td>

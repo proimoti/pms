@@ -49,6 +49,7 @@
                     <div class="muted">{{ __('registry.legal_only') }}</div>
                 </div>
             @endif
+            @if ($isNew || \App\Support\Contacts::canSee(auth()->user(), $party)) {{-- 01.12.2026 --}}
             <div>
                 <label for="phone">{{ __('registry.fields.phone') }}</label>
                 <input id="phone" type="text" name="phone" value="{{ old('phone', $party->phone) }}">
@@ -57,6 +58,7 @@
                 <label for="email">{{ __('registry.fields.email') }}</label>
                 <input id="email" type="email" name="email" value="{{ old('email', $party->email) }}">
             </div>
+            @endif
         </div>
 
         <label for="note">{{ __('registry.fields.note') }}</label>

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Reports;
 use App\Http\Controllers\Controller;
 use App\Services\Charges\Month;
 use App\Services\Reports\Reports;
+use App\Support\Contacts;
 use App\Support\Download;
 use App\Support\Format;
 use App\Support\Xlsx\XlsxWriter;
@@ -29,12 +30,19 @@ class ReportController extends Controller
         $rows = $this->reports->expiring($days);
 
         if ($request->query('export') === 'xlsx') {
+            // Excel с контакти: само с право и всяко изтегляне в журнала (01.12.2026).
+            abort_unless(Contacts::mayView($request->user()), 403);
+            Contacts::logDownload($request->user(), 'expiring');
+            $user = $request->user();
             $c = 'reports.expiring.columns.';
             return $this->xlsx('izticashti-dogovori', [__($c.'contract'), __($c.'properties'), __($c.'tenant'), __($c.'tenant_phone'), __($c.'tenant_email'),
                 __($c.'owners'), __($c.'owner_phone'), __($c.'owner_email'), __($c.'end_on'), __($c.'days_left')],
                 array_map(fn ($r) => [
-                    '№ '.$r['contract']->number, $this->numbers($r['properties']), $r['contract']->tenant?->name, $r['contract']->tenant?->phone, $r['contract']->tenant?->email,
-                    $r['owners']->pluck('name')->implode(', '), $r['owners']->pluck('phone')->filter()->implode(', '), $r['owners']->pluck('email')->filter()->implode(', '),
+                    '№ '.$r['contract']->number, $this->numbers($r['properties']), $r['contract']->tenant?->name,
+                    Contacts::show($user, $r['contract']->tenant, 'phone'), Contacts::show($user, $r['contract']->tenant, 'email'),
+                    $r['owners']->pluck('name')->implode(', '),
+                    $r['owners']->map(fn ($o) => Contacts::show($user, $o, 'phone'))->filter()->implode(', '),
+                    $r['owners']->map(fn ($o) => Contacts::show($user, $o, 'email'))->filter()->implode(', '),
                     Format::date($r['end_on']), $r['days'],
                 ], $rows));
         }
