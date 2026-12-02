@@ -60,6 +60,9 @@ class AccessImportTest extends ScreenTestCase
     /** @var array<string, array{0: list<string>, 1: list<array>}> таблиците: заглавия и редове */
     private array $tables;
 
+    /** Числа, които във файла се записват в научен запис (както ги пише Excel). */
+    private array $scientific = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -164,10 +167,27 @@ class AccessImportTest extends ScreenTestCase
             }
             $path = $this->tempFile();
             (new XlsxWriter)->write($path, array_merge([$headers], $rows));
+            $this->writeScientific($path);
             $files[] = new UploadedFile($path, $name.'.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
         }
 
         return $files;
+    }
+
+    /** Сменя <v>0.08</v> с <v>8E-2</v> във вече записания файл. */
+    private function writeScientific(string $path): void
+    {
+        if ($this->scientific === []) {
+            return;
+        }
+        $zip = new \ZipArchive;
+        $zip->open($path);
+        $sheet = $zip->getFromName('xl/worksheets/sheet1.xml');
+        foreach ($this->scientific as $plain => $sci) {
+            $sheet = str_replace('<v>'.$plain.'</v>', '<v>'.$sci.'</v>', $sheet);
+        }
+        $zip->addFromString('xl/worksheets/sheet1.xml', $sheet);
+        $zip->close();
     }
 
     private function preview(?array $files = null): \Illuminate\Testing\TestResponse
@@ -838,6 +858,52 @@ class AccessImportTest extends ScreenTestCase
         }
         $this->import();
         $this->assertSame('20.00', DB::table('owner_contract_commissions')->orderBy('valid_from')->value('percent'));
+    }
+
+    /**
+     * Access пази числата с ниска точност (02.12.2026): 0.0799999982118607 е 8 %,
+     * 549.9999847 е 550,00 €. Закръгля се до 2 знака преди проверките и записа.
+     */
+    public function test_low_precision_numbers_from_access_are_rounded(): void
+    {
+        $this->setLowPrecision();
+        $this->import();
+        $this->assertLowPrecisionRounded();
+    }
+
+    /** Excel пише такива числа и в научен запис (7.9999998211860657E-2), както идват от Access. */
+    public function test_low_precision_numbers_in_scientific_notation_are_read(): void
+    {
+        $this->setLowPrecision();
+        $this->scientific = [
+            '0.0799999982118607' => '7.9999998211860657E-2',
+            '549.9999847' => '5.499999847E2',
+            '349.9999847' => '3.499999847E2',
+            '25.4999999' => '2.54999999E1',
+        ];
+        $this->import();
+        $this->assertLowPrecisionRounded();
+    }
+
+    private function setLowPrecision(): void
+    {
+        foreach ([0, 1] as $row) {
+            $this->set('tblДУ_Детайли', $row, 'Комисиона', 0.0799999982118607);
+        }
+        $this->set('tblДУ_Детайли', 5, 'Фиксиран_Наем', 349.9999847);
+        $this->set('tblДН_Детайли', 1, 'Наем_Сума', 549.9999847);
+        $this->set('tblАН_Битови', 1, 'Фиксирана_Сума', 25.4999999);
+    }
+
+    private function assertLowPrecisionRounded(): void
+    {
+        $c10 = OwnerContract::query()->where('number', 10)->sole();
+        $this->assertSame('8.00', DB::table('owner_contract_commissions')->where('owner_contract_id', $c10->id)->orderBy('valid_from')->value('percent'));
+        $c11 = OwnerContract::query()->where('number', 11)->sole();
+        $this->assertSame(['300.00', '350.00'], DB::table('owner_contract_lines')->where('owner_contract_id', $c11->id)->orderBy('valid_from')->pluck('fixed_amount')->all());
+        $c20 = LeaseContract::query()->where('number', 20)->sole();
+        $this->assertSame(['500.00', '550.00'], DB::table('lease_contract_lines')->where('lease_contract_id', $c20->id)->orderBy('valid_from')->pluck('rent')->all());
+        $this->assertSame('25.50', UtilityAccount::query()->where('number', '0012345-1')->sole()->fixed_amount);
     }
 
     // ---------------------------------------------------------------- предупреждения (жълто)

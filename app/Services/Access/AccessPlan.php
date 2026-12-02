@@ -502,13 +502,17 @@ final class AccessPlan
         return $dates;
     }
 
-    /** Комисионата на ред: процент (0,15 се чете като 15 %), повече от 0 и под 100. */
+    /**
+     * Комисионата на ред: процент (0,15 се чете като 15 %), повече от 0 и под 100.
+     * Закръгля се до 2 знака преди проверката: Access пази 8 % като 0.0799999982 (02.12.2026).
+     */
     private function percent(array $row): ?string
     {
         $value = $this->number($row['Комисиона']);
         if ($value !== null && $value > 0 && $value < 1) {
             $value *= 100;
         }
+        $value = $value === null ? null : round($value, 2);
         if ($value === null || $value <= 0 || $value >= 100) {
             $this->error('owner_lines', $row, 'Комисиона', 'commission');
 
@@ -966,10 +970,11 @@ final class AccessPlan
         }
         $text = str_contains($text, ',') && ! str_contains($text, '.') ? str_replace(',', '.', $text) : str_replace(',', '', $text);
 
-        return preg_match('/^-?\d+(\.\d+)?$/', $text) ? (float) $text : null;
+        // И научен запис (7.9999998211860657E-2): така Excel пише числата от Access (02.12.2026).
+        return preg_match('/^-?\d+(\.\d+)?([eE][-+]?\d+)?$/', $text) ? (float) $text : null;
     }
 
-    /** Сума (0 или повече) като „123.45“; празно = null; грешна — червено. */
+    /** Сума (0 или повече) като „123.45“, закръглена до стотинки преди проверката (549.9999847 → 550.00); празно = null; грешна — червено. */
     private function money(string $key, array $row, string $column): ?string
     {
         $value = trim((string) ($row[$column] ?? ''));
@@ -977,6 +982,7 @@ final class AccessPlan
             return null;
         }
         $number = $this->number($value);
+        $number = $number === null ? null : round($number, 2);
         if ($number === null || $number < 0) {
             $this->error($key, $row, $column, 'amount');
 
