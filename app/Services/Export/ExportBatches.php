@@ -25,7 +25,8 @@ use Illuminate\Validation\ValidationException;
 final class ExportBatches
 {
     /** Видовете записи, които не влизат в пакетите. */
-    public const NOT_EXPORTED = ['payment', 'payment_reversal', 'payout', 'payout_reversal', 'opening', 'opening_reversal', 'deposit_refund'];
+    public const NOT_EXPORTED = ['payment', 'payment_reversal', 'payout', 'payout_reversal', 'opening', 'opening_reversal', 'deposit_refund',
+        'manual_operation']; // ръчната операция: до стъпката за експорта (05.12.2026)
 
     public function __construct(private readonly ExportSettings $settings) {}
 

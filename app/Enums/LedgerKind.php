@@ -21,11 +21,12 @@ enum LedgerKind: string
     case DepositOffset = 'deposit_offset';   // приключване на депозит: прихващане (491 − и 418 −), 26.11.2026
     case DepositRefund = 'deposit_refund';   // приключване на депозит: връщане на наемателя (491 −)
     case DepositIncome = 'deposit_income';   // приключване на депозит: приход на фирмата (491 −)
+    case ManualOperation = 'manual_operation'; // ръчна операция „дебит – кредит“ и сторното ѝ (обратен знак), 05.12.2026
 
-    /** Видовете, които не са начисления за месеца: плащания, изплащания, начални салда и приключване на депозит. */
+    /** Видовете, които не са начисления за месеца: плащания, изплащания, начални салда, приключване на депозит и ръчна операция. */
     public static function notAccrual(): array
     {
-        return array_merge(self::money(), [self::Opening->value, self::OpeningReversal->value], self::depositClosing());
+        return array_merge(self::money(), [self::Opening->value, self::OpeningReversal->value], self::depositClosing(), [self::ManualOperation->value]);
     }
 
     /** Приключването на депозит (сторното е със същите видове и обратен знак). */
