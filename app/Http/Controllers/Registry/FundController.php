@@ -97,9 +97,14 @@ class FundController extends RegistryController
         return redirect("/funds/{$fund->id}")->with('status', __('registry.saved'));
     }
 
+    /** Архивът предупреждава при остатък, но не спира (PROJECT.md, т. 8, 05.12.2026). */
     public function archive(Fund $fund): RedirectResponse
     {
-        return $this->archiveRecord($fund);
+        $left = $this->ledger->report($fund)->left;
+        $response = $this->archiveRecord($fund);
+
+        return $left === '0.00' ? $response
+            : $response->with('warning', __('utilities.funds.archived_with_left', ['amount' => \App\Support\Format::money($left)]));
     }
 
     public function restore(Fund $fund): RedirectResponse

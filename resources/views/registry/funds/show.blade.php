@@ -119,5 +119,11 @@
     @endif
 
     @if (! $fund->archived_at)@include('manual.button', ['account' => 'fund', 'field' => 'fund_id', 'id' => $fund->id])@endif
-    @include('registry.partials.record-actions', ['section' => 'funds', 'record' => $fund])
+    {{-- Остатък във фонда: прехвърля се с ръчна операция преди архивиране (05.12.2026). --}}
+    @php($hasLeft = $total->left !== '0.00')
+    @if ($hasLeft)
+        <div class="warning">{{ __($fund->archived_at ? 'utilities.funds.archived_left' : 'utilities.funds.left_warning', ['amount' => Format::money($total->left)]) }}</div>
+    @endif
+    @include('registry.partials.record-actions', ['section' => 'funds', 'record' => $fund,
+        'archiveConfirm' => $hasLeft ? __('utilities.funds.archive_confirm_left', ['amount' => Format::money($total->left)]) : null])
 @endsection

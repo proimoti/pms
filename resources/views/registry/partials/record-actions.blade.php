@@ -15,7 +15,7 @@
                 <button type="submit" class="secondary" style="margin-top: 0;">{{ __('registry.restore') }}</button>
             </form>
         @else
-            <form method="POST" action="/{{ $section }}/{{ $record->id }}/archive" onsubmit="return confirm(@js(__('registry.archive_confirm')));">
+            <form method="POST" action="/{{ $section }}/{{ $record->id }}/archive" onsubmit="return confirm(@js($archiveConfirm ?? __('registry.archive_confirm')));">
                 @csrf
                 <button type="submit" class="secondary" style="margin-top: 0;">{{ __('registry.archive') }}</button>
             </form>
