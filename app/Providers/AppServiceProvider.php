@@ -27,6 +27,10 @@ class AppServiceProvider extends ServiceProvider
         \Illuminate\Support\Facades\Auth::provider('company-address',
             fn ($app, array $config) => new \App\Auth\CompanyAddressUserProvider($app['hash'], $config['model']));
 
+        // Нов вход: менюто започва отначало (запомнените групи важат до изхода, 05.12.2026).
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Login::class,
+            fn () => session()->put('menu_login', \Illuminate\Support\Str::random(16)));
+
         // Всяко писмо минава през пазача на пощата (PROJECT.md, „PDF и имейл на известията“, 24.11.2026).
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Mail\Events\MessageSending::class, [\App\Mail\MailGuard::class, 'handle']);
     }

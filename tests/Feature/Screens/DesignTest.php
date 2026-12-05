@@ -216,8 +216,8 @@ class DesignTest extends ScreenTestCase
         $row = ChargeDraft::query()->where('property_id', $property->id)->where('type', ChargeType::Rent)->sole();
         $this->put("/charges/{$row->id}", ['amount' => '590', 'reason' => 'Отстъпка']);
 
-        $this->assertDoesNotMatchRegularExpression('#<details[^>]* open#', $this->get('/charges?month=2026-12')->getContent());
-        $this->assertMatchesRegularExpression('#<details[^>]* open#', $this->get('/charges?month=2026-12&q=Петър')->getContent());
-        $this->assertMatchesRegularExpression('#<details[^>]* open#', $this->get('/charges?month=2026-12&filter=manual')->getContent());
+        $this->assertDoesNotMatchRegularExpression('#<details(?! class="menu-group")[^>]* open#', $this->get('/charges?month=2026-12')->getContent());
+        $this->assertMatchesRegularExpression('#<details(?! class="menu-group")[^>]* open#', $this->get('/charges?month=2026-12&q=Петър')->getContent());
+        $this->assertMatchesRegularExpression('#<details(?! class="menu-group")[^>]* open#', $this->get('/charges?month=2026-12&filter=manual')->getContent());
     }
 }

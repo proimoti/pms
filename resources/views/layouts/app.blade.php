@@ -20,6 +20,11 @@
         nav.side { background: var(--menu); padding: 14px 12px; font-size: 14px; position: sticky; top: 0; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; }
         nav.side .brand { font-weight: 700; font-size: 18px; padding: 0 12px 6px; display: block; color: #fff; text-decoration: none; }
         nav.side .group { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--menu-group); padding: 10px 12px 3px; margin: 0; font-weight: 600; }
+        nav.side summary.group { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; border-radius: 6px; user-select: none; }
+        nav.side summary.group::-webkit-details-marker { display: none; }
+        nav.side summary.group::after { content: "B8"; font-size: 12px; }
+        nav.side details[open] > summary.group::after { content: "BE"; }
+        nav.side summary.group:hover { color: #fff; }
         nav.side a.item { display: block; padding: 4px 12px; border-radius: 6px; color: var(--menu-text); text-decoration: none; }
         nav.side a.item.sub { padding-left: 26px; }
         nav.side a.item:hover { background: var(--menu-hover); color: #fff; }
@@ -72,6 +77,8 @@
             nav.side { position: static; height: auto; flex-direction: row; flex-wrap: wrap; gap: 2px 4px; align-items: center; }
             nav.side .group { width: 100%; padding: 6px 12px 2px; }
             nav.side a.item.sub { padding-left: 12px; }
+            nav.side details.menu-group { width: 100%; }
+            nav.side details.menu-group a.item.sub { display: inline-block; }
             nav.side .side-foot { width: 100%; margin-top: 8px; }
             .shell .page { padding: 18px 16px 36px; }
         }
@@ -177,16 +184,20 @@
 <body @class(['popup' => $popup, 'with-menu' => $withMenu])>
 @if ($withMenu)
 <div class="shell">
-    <nav class="side" aria-label="{{ __('registry.menu') }}">
+    <nav class="side" aria-label="{{ __('registry.menu') }}" data-menu-login="{{ session('menu_login', '') }}">
         <a class="brand" href="/dashboard">{{ config('app.name') }}</a>
         <a class="item" href="/dashboard" @if (request()->is('dashboard')) aria-current="page" @endif>{{ __('registry.menu') }}</a>
+        {{-- Групите се разгъват при клик; групата на отворената страница е разгъната (05.12.2026). --}}
         @foreach (__('registry.menu_groups') as $group => $title)
-            <p class="group">{{ $title }}</p>
-            @foreach (__('registry.menu_items.'.$group) as $section)
-                @continue(in_array($section, __('registry.menu_manage_only'), true) && ! \App\Models\Concerns\WorksheetRules::canManage(auth()->user()))
-                @continue(in_array($section, __('registry.menu_admin_only'), true) && ! auth()->user()->is_company_admin)
-                <a class="item sub" href="/{{ $section }}" @if (request()->is($section, $section.'/*')) aria-current="page" @endif>{{ __('registry.sections.'.$section) }}</a>
-            @endforeach
+            @php($groupOpen = collect(__('registry.menu_items.'.$group))->contains(fn ($s) => request()->is($s, $s.'/*')))
+            <details class="menu-group" data-group="{{ $group }}"{{ $groupOpen ? ' open' : '' }}>
+                <summary class="group">{{ $title }}</summary>
+                @foreach (__('registry.menu_items.'.$group) as $section)
+                    @continue(in_array($section, __('registry.menu_manage_only'), true) && ! \App\Models\Concerns\WorksheetRules::canManage(auth()->user()))
+                    @continue(in_array($section, __('registry.menu_admin_only'), true) && ! auth()->user()->is_company_admin)
+                    <a class="item sub" href="/{{ $section }}" @if (request()->is($section, $section.'/*')) aria-current="page" @endif>{{ __('registry.sections.'.$section) }}</a>
+                @endforeach
+            </details>
         @endforeach
         <div class="side-foot">
             <span class="who">{{ auth()->user()->name }}</span>
@@ -282,6 +293,36 @@
             } else {
                 window.location.href = row.dataset.href;
             }
+        });
+
+        // Менюто (05.12.2026): запомнените отворени групи се отварят; списъкът се пази в браузъра.
+        const MENU_KEY = 'pms.menu.open';
+        function menuGroups() {
+            return Array.from(document.querySelectorAll('nav.side details.menu-group'));
+        }
+        // Запомненото е за този вход: при нов вход се изчиства и е отворена само групата на страницата.
+        const menu = document.querySelector('nav.side[data-menu-login]');
+        const menuLogin = menu ? menu.dataset.menuLogin : '';
+        try {
+            const saved = JSON.parse(localStorage.getItem(MENU_KEY) || '{}');
+            const remembered = saved && saved.login === menuLogin && Array.isArray(saved.groups) ? saved.groups : [];
+            menuGroups().forEach(function (group) {
+                if (remembered.indexOf(group.dataset.group) !== -1) {
+                    group.open = true;
+                }
+            });
+        } catch (error) {
+            // без запомнени групи
+        }
+        menuGroups().forEach(function (group) {
+            group.addEventListener('toggle', function () {
+                try {
+                    localStorage.setItem(MENU_KEY, JSON.stringify({ login: menuLogin,
+                        groups: menuGroups().filter(function (g) { return g.open; }).map(function (g) { return g.dataset.group; }) }));
+                } catch (error) {
+                    // браузърът не пази
+                }
+            });
         });
 
         // В малкия прозорец „Отказ“ го затваря.
