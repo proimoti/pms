@@ -22,8 +22,8 @@
                 {{ __('contracts.screens.own_company') }}
             @endif
         </dd>
-        <dt>{{ __('contracts.screens.fields.signed_on') }}</dt><dd>{{ Format::date($contract->signed_on) }}</dd>
-        <dt>{{ __('contracts.screens.fields.end_on') }}</dt><dd>{{ Format::date($contract->end_on) }}</dd>
+        <dt>{{ __('contracts.screens.columns.signed_on') }}</dt><dd>{{ Format::date($contract->signed_on) }}</dd>
+        <dt>{{ __('contracts.screens.columns.end_on') }}</dt><dd>{{ Format::date($contract->end_on) }}</dd>
         <dt>{{ __('contracts.screens.fields.terminated_on') }}</dt><dd>{{ Format::date($contract->terminated_on) }}</dd>
         <dt>{{ __('contracts.screens.fields.note') }}</dt><dd style="white-space: pre-line;">{{ $contract->note ?? __('registry.none') }}</dd>
     </dl>
@@ -109,7 +109,7 @@
                             @if ($payee->beneficiary)
                                 <a href="/beneficiaries/{{ $payee->beneficiary->id }}">{{ $payee->beneficiary->name }}</a>
                                 @if ($payee->beneficiary->owner_id)
-                                    <span class="muted">({{ __('registry.owner_himself') }})</span>
+                                    <span class="muted">{{ __('registry.owner_short') }}</span>
                                 @endif
                             @endif
                         </td>

@@ -5,8 +5,8 @@ return [
     'types' => [
         'representative_percent' => 'Представител, %',
         'representative_fixed' => 'Представител, фиксиран',
-        'sublease_individual' => 'Преотдаване, собственик физическо лице',
-        'sublease_legal' => 'Преотдаване, собственик юридическо лице',
+        'sublease_individual' => 'Преотдаване, ФЛ',
+        'sublease_legal' => 'Преотдаване, ЮЛ',
         'own' => 'Собствен',
     ],
     'payment_methods' => [
@@ -39,8 +39,8 @@ return [
             'state' => 'Състояние',
             'properties' => 'Имоти',
             'property' => 'Имот',
-            'signed_on' => 'Дата на договора (подписване)',
-            'end_on' => 'Срок (дата край)',
+            'signed_on' => 'Дата на договора',
+            'end_on' => 'Срок',
             'terminated_on' => 'Дата на прекратяване',
             'note' => 'Бележка',
             'commission_percent' => 'Комисиона (%)',

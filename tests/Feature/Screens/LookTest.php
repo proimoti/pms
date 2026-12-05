@@ -57,7 +57,7 @@ class LookTest extends ScreenTestCase
         $menu = $this->menu($html);
 
         $this->assertStringContainsString('class="side"', $html);
-        $order = ['href="/dashboard"', __('registry.menu_groups.contracts'), 'href="/owner-contracts"', 'href="/lease-contracts"',
+        $order = ['href="/dashboard"', __('registry.menu_groups.contracts'), 'href="/lease-contracts"', 'href="/owner-contracts"',
             __('registry.menu_groups.charges'), 'href="/charges"', 'href="/upcoming-charges"', 'href="/statements"',
             __('registry.menu_groups.utilities'), 'href="/utility-imports"', 'href="/utility-unallocated"', 'href="/providers"',
             __('registry.menu_groups.registry'), 'href="/properties"', 'href="/brokers"',

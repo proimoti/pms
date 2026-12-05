@@ -30,8 +30,8 @@
                 <a href="/tenants/{{ $contract->tenant->id }}">№ {{ $contract->tenant->number }} {{ $contract->tenant->name }}</a>
             @endif
         </dd>
-        <dt>{{ __('contracts.screens.fields.signed_on') }}</dt><dd>{{ Format::date($contract->signed_on) }}</dd>
-        <dt>{{ __('contracts.screens.fields.end_on') }}</dt><dd>{{ Format::date($contract->end_on) }}</dd>
+        <dt>{{ __('contracts.screens.columns.signed_on') }}</dt><dd>{{ Format::date($contract->signed_on) }}</dd>
+        <dt>{{ __('contracts.screens.columns.end_on') }}</dt><dd>{{ Format::date($contract->end_on) }}</dd>
         <dt>{{ __('contracts.screens.fields.terminated_on') }}</dt><dd>{{ Format::date($contract->terminated_on) }}</dd>
         <dt>{{ __('contracts.screens.fields.note') }}</dt><dd style="white-space: pre-line;">{{ $contract->note ?? __('registry.none') }}</dd>
     </dl>

@@ -23,9 +23,8 @@ use App\Http\Middleware\EnsureRegistryAccess;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+// Началната страница (05.12.2026): невлязъл → входът, влязъл → „Начало“.
+Route::get('/', fn () => redirect(auth()->check() ? '/dashboard' : '/login'));
 
 // Входът, изходът, забравената парола и вторият фактор са от Fortify
 // (config/fortify.php, app/Providers/FortifyServiceProvider.php).

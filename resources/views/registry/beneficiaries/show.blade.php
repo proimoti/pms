@@ -18,7 +18,7 @@
         <dt>{{ __('registry.fields.beneficiary_owner') }}</dt>
         <dd>
             @if ($beneficiary->owner)
-                {{ __('registry.owner_himself') }}:
+                {{ __('registry.owner_short') }}:
                 <a href="/owners/{{ $beneficiary->owner->id }}">№ {{ $beneficiary->owner->number }} {{ $beneficiary->owner->name }}</a>
             @else
                 {{ __('registry.none') }}

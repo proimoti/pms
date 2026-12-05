@@ -65,7 +65,7 @@ class BeneficiaryScreensTest extends ScreenTestCase
         $beneficiary = $this->record(Beneficiary::class, ['name' => 'Иван Измислен', 'owner_id' => $owner->id]);
         $this->actingAs($this->staff());
 
-        $this->get("/beneficiaries/{$beneficiary->id}")->assertSee('това е самият собственик')->assertSee("/owners/{$owner->id}");
+        $this->get("/beneficiaries/{$beneficiary->id}")->assertSee("собственик:")->assertSee("/owners/{$owner->id}")->assertDontSee('това е самият собственик');
     }
 
     public function test_other_company_and_read_only_rules(): void

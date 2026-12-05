@@ -59,7 +59,7 @@ class DateInputTest extends ScreenTestCase
             $this->from('/owner-contracts/create')->post('/owner-contracts', [
                 'type' => 'representative_percent', 'owner_id' => $owner->id, 'signed_on' => $wrong,
                 'commission_percent' => '10', 'payment_method' => 'cash', 'lines' => [['property_id' => $property->id]],
-            ])->assertSessionHasErrors(['signed_on' => 'Полето „Дата на договора (подписване)“ трябва да е вярна дата във вида дд.мм.гггг (например 31.12.2026).']);
+            ])->assertSessionHasErrors(['signed_on' => 'Полето „Дата на договора“ трябва да е вярна дата във вида дд.мм.гггг (например 31.12.2026).']);
         }
 
         $this->post('/owner-contracts', [

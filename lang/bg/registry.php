@@ -85,7 +85,7 @@ return [
     ],
     'menu_items' => [
         'registry' => ['properties', 'owners', 'beneficiaries', 'tenants', 'brokers'],
-        'contracts' => ['owner-contracts', 'lease-contracts'],
+        'contracts' => ['lease-contracts', 'owner-contracts'],
         'charges' => ['charges', 'upcoming-charges', 'statements', 'payments', 'manual-operations', 'export'],
         'utilities' => ['utility-imports', 'utility-issues', 'utility-unallocated', 'utility-accounts', 'funds', 'providers'],
         'reports' => ['reports/expiring', 'reports/vacant', 'reports/expired', 'reports/payouts', 'reports/settlements'],
@@ -170,4 +170,5 @@ return [
     'iban_missing' => 'Няма въведен IBAN',
     'iban_hint' => 'Може и с интервали. Проверява се контролната сума.',
     'owner_himself' => 'това е самият собственик',
+    'owner_short' => 'собственик',
 ];
