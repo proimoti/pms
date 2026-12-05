@@ -22,7 +22,7 @@
             </thead>
             <tbody>
             @foreach ($entries as $entry)
-                @php($movement = __('deposits.movements.'.$entry->kind->value))
+                @php($movement = $entry->kindLabel('deposits.movements'))
                 <tr>
                     <td>{{ \App\Services\Charges\Month::label($entry->month) }}</td>
                     <td>{{ Format::date($entry->entry_date) }}</td>

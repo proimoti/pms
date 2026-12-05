@@ -50,7 +50,8 @@ final class UnallocatedUtilities
             ->whereNull('fund_id')->whereNotNull('property_id')->whereNotNull('paid_utility_bill_id')
             ->groupBy('paid_utility_bill_id', 'property_id')
             ->selectRaw('paid_utility_bill_id, property_id, SUM(amount) as balance, SUM(CASE WHEN kind = ? THEN amount ELSE 0 END) as paid,
-                SUM(CASE WHEN kind = ? THEN amount ELSE 0 END) as manager', [LedgerKind::UtilityPaid->value, LedgerKind::ManagerCost->value])
+                SUM(CASE WHEN kind = ? THEN amount ELSE 0 END) as manager, SUM(CASE WHEN kind = ? THEN amount ELSE 0 END) as manual',
+                [LedgerKind::UtilityPaid->value, LedgerKind::ManagerCost->value, LedgerKind::ManualOperation->value])
             ->havingRaw('SUM(amount) <> 0')
             ->orderBy('paid_utility_bill_id')->orderBy('property_id')
             ->get();
@@ -61,7 +62,7 @@ final class UnallocatedUtilities
                 continue;
             }
             $item = $this->item($companyId, (int) $row->paid_utility_bill_id, (int) $row->property_id,
-                Cents::from((string) $row->paid), Cents::from((string) $row->balance), Cents::from((string) $row->manager));
+                Cents::from((string) $row->paid), Cents::from((string) $row->balance), Cents::from((string) $row->manager) + Cents::from((string) $row->manual));
             $result[$item->reason !== null ? 'decide' : 'waiting'][] = $item;
         }
 
@@ -86,7 +87,7 @@ final class UnallocatedUtilities
             ->with(['account' => fn ($q) => $q->withoutGlobalScope(RegistryVisibilityScope::class)->with('provider')])
             ->where('company_id', $companyId)->findOrFail($billId);
         [$from, $to] = UtilityCalculator::period($bill->account, $bill->paid_at);
-        $charged = $paid - $balance + $manager; // начисленото на наематели (без решенията)
+        $charged = $paid - $balance + $manager; // начисленото на наематели (без решенията и ръчните операции, 05.12.2026)
 
         [$reason, $waiting, $month, $decision] = $this->classify($companyId, $bill, $propertyId);
 

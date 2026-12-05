@@ -43,6 +43,7 @@
                 <th></th>
                 <th class="num">{{ __('utilities.funds.collected') }}</th>
                 <th class="num">{{ __('utilities.funds.paid') }}</th>
+                @if ($total->manual !== '0.00')<th class="num">{{ __('utilities.funds.manual') }}</th>@endif
                 <th class="num">{{ __('utilities.funds.left') }}</th>
             </tr>
             </thead>
@@ -51,12 +52,14 @@
                 <td>{{ __('utilities.funds.period') }}: {{ Month::label($from) }} – {{ Month::label($to) }}</td>
                 <td class="num">{{ Format::money($period->collected) }} €</td>
                 <td class="num">{{ Format::money($period->paid) }} €</td>
+                @if ($total->manual !== '0.00')<td class="num">{{ Format::money($period->manual) }} €</td>@endif
                 <td class="num">{{ Format::money($period->left) }} €</td>
             </tr>
             <tr>
                 <th>{{ __('utilities.funds.total') }}</th>
                 <th class="num">{{ Format::money($total->collected) }} €</th>
                 <th class="num">{{ Format::money($total->paid) }} €</th>
+                @if ($total->manual !== '0.00')<th class="num">{{ Format::money($total->manual) }} €</th>@endif
                 <th class="num">{{ Format::money($total->left) }} €</th>
             </tr>
             </tbody>
@@ -83,7 +86,7 @@
                     <tr>
                         <td>{{ Month::label($entry->month) }}</td>
                         <td>{{ Format::date($entry->entry_date) }}</td>
-                        <td>{{ __('utilities.funds.kinds.'.$entry->kind->value) }}</td>
+                        <td>{{ $entry->kindLabel('utilities.funds.kinds') }}</td>
                         <td class="num">{{ Format::money($entry->amount) }}</td>
                         <td>
                             @if ($entry->paidUtilityBill)

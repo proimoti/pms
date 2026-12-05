@@ -17,7 +17,11 @@ use Illuminate\Support\Facades\DB;
  *   в едно известие наем → битови сметки и такси → неустойка и „Друго“ →
  *   депозит; при равни — по номер на имота;
  * - плащанията (и корекциите с минус) образуват „наличното“, което покрива
- *   дълговете по този ред; останалото е надплатено.
+ *   дълговете по този ред; останалото е надплатено;
+ * - ръчната операция по 418 (05.12.2026): всеки запис отделно; с плюс е нов
+ *   дълг (на реда на „Друго“); с минус се брои като плащане, а щом е показана в
+ *   известие (отделен ред) — първо погасява дълговете на това известие, както
+ *   редът с минус в него; остатъкът отива в наличното.
  */
 final class Allocation
 {
@@ -34,13 +38,18 @@ final class Allocation
     }
 
     /**
-     * @return array{debts: list<array{month: string, statement_id: ?int, type: string, property_id: int, amount: int, paid: int}>, available: int}
-     *     available — неизползваното от плащанията (надплатено), в центове
+     * @return array{debts: list<array{month: string, statement_id: ?int, type: string, property_id: int, amount: int, paid: int}>, available: int,
+     *     credits: array<int, int>}
+     *     available — неизползваното от плащанията (надплатено), в центове; credits — ръчните операции с минус по известие (положителни центове)
      */
     public function forLease(int $companyId, int $leaseId): array
     {
         $entries = DB::table('ledger_entries')->where('company_id', $companyId)->where('lease_contract_id', $leaseId)
-            ->where('account', LedgerAccount::Tenant->value)->get(['month', 'statement_id', 'type', 'property_id', 'amount', 'kind']);
+            ->where('account', LedgerAccount::Tenant->value)->get(['id', 'month', 'statement_id', 'type', 'property_id', 'amount', 'kind']);
+        // В кое известие е показана всяка ръчна операция (05.12.2026).
+        $shownIn = DB::table('statement_lines')->where('company_id', $companyId)
+            ->whereIn('ledger_entry_id', $entries->where('kind', LedgerKind::ManualOperation->value)->pluck('id'))->pluck('statement_id', 'ledger_entry_id');
+        $credits = [];
         $numbers = DB::table('properties')->where('company_id', $companyId)->whereIn('id', $entries->pluck('property_id')->unique())->pluck('number', 'id');
         $statements = DB::table('statements')->where('company_id', $companyId)->whereIn('id', $entries->pluck('statement_id')->filter()->unique())->pluck('number', 'id');
 
@@ -49,6 +58,18 @@ final class Allocation
         $prepaid = []; // начален депозит: начислен и внесен (имот => [месец, центове])
         foreach ($entries as $e) {
             $cents = Cents::from((string) $e->amount);
+            if ($e->kind === LedgerKind::ManualOperation->value) {
+                $statementId = isset($shownIn[$e->id]) ? (int) $shownIn[$e->id] : null;
+                if ($cents < 0 && $statementId !== null) {
+                    $credits[$statementId] = ($credits[$statementId] ?? 0) - $cents; // ред с минус в известието
+                } elseif ($cents < 0) {
+                    $available -= $cents; // още не е показана: като плащане
+                } else {
+                    $groups['m'.$e->id] = ['month' => (string) $e->month, 'statement_id' => $statementId, 'type' => ChargeType::Other->value,
+                        'property_id' => (int) $e->property_id, 'amount' => $cents, 'paid' => 0];
+                }
+                continue;
+            }
             // Прихванатото от депозита (26.11.2026) погасява дълга като плащане.
             if (in_array($e->kind, [LedgerKind::Payment->value, LedgerKind::PaymentReversal->value, LedgerKind::DepositOffset->value], true)) {
                 $available -= $cents;
@@ -80,9 +101,21 @@ final class Allocation
         usort($debts, fn ($a, $b) => [$a['month'], $statements[$a['statement_id']] ?? PHP_INT_MAX, self::rank($a['type']), $numbers[$a['property_id']] ?? 0]
             <=> [$b['month'], $statements[$b['statement_id']] ?? PHP_INT_MAX, self::rank($b['type']), $numbers[$b['property_id']] ?? 0]);
 
+        // Ред с минус в известие: първо дълговете на същото известие, остатъкът — в наличното.
+        $left = $credits;
         foreach ($debts as $i => $debt) {
-            $paid = max(0, min($debt['amount'], $available));
-            $debts[$i]['paid'] = $paid;
+            $id = $debt['statement_id'];
+            if ($id !== null && ($left[$id] ?? 0) > 0) {
+                $take = min($debt['amount'], $left[$id]);
+                $debts[$i]['paid'] = $take;
+                $left[$id] -= $take;
+            }
+        }
+        $available += array_sum($left);
+
+        foreach ($debts as $i => $debt) {
+            $paid = max(0, min($debt['amount'] - $debts[$i]['paid'], $available));
+            $debts[$i]['paid'] += $paid;
             $available -= $paid;
         }
         foreach ($prepaid as $propertyId => [$month, $cents]) {
@@ -91,7 +124,7 @@ final class Allocation
             }
         }
 
-        return ['debts' => $debts, 'available' => $available];
+        return ['debts' => $debts, 'available' => $available, 'credits' => $credits];
     }
 
     /**
@@ -105,13 +138,23 @@ final class Allocation
     {
         $result = [];
         foreach (collect($statements)->pluck('lease_contract_id')->unique() as $leaseId) {
-            foreach ($this->forLease($companyId, (int) $leaseId)['debts'] as $debt) {
+            $state = $this->forLease($companyId, (int) $leaseId);
+            foreach ($state['debts'] as $debt) {
                 if ($debt['statement_id'] === null) {
                     continue;
                 }
                 $result[$debt['statement_id']] ??= ['amount' => 0, 'paid' => 0];
                 $result[$debt['statement_id']]['amount'] += $debt['amount'];
                 $result[$debt['statement_id']]['paid'] += $debt['paid'];
+            }
+            // Ред с минус в известието (ръчна операция, 05.12.2026): сумата е с него, а платеното — без погасеното от него.
+            foreach ($state['credits'] as $statementId => $cents) {
+                if (! isset($result[$statementId])) {
+                    continue;
+                }
+                $applied = min($cents, $result[$statementId]['amount']);
+                $result[$statementId]['amount'] -= $cents;
+                $result[$statementId]['paid'] -= $applied;
             }
         }
 

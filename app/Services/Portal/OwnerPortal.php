@@ -141,6 +141,7 @@ final class OwnerPortal
         $state = $this->allocation->forContract((int) $contract->company_id, $contract->id);
         $accrued = DB::table('ledger_entries')->where('company_id', $contract->company_id)->where('owner_contract_id', $contract->id)
             ->where('account', LedgerAccount::Owner->value)->whereNotIn('kind', [LedgerKind::Payout->value, LedgerKind::PayoutReversal->value])
+            ->where(\App\Models\ManualOperation::withoutPayouts())
             ->groupBy('month')->orderBy('month')->selectRaw('month, SUM(amount) as total')->pluck('total', 'month');
         $paid = [];
         foreach ($state['debts'] as $debt) {

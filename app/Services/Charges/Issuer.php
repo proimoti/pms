@@ -10,6 +10,7 @@ use App\Models\ChargeDraft;
 use App\Models\ChargeMonth;
 use App\Models\LeaseContract;
 use App\Models\LedgerEntry;
+use App\Models\ManualOperation;
 use App\Models\PaidUtilityBill;
 use App\Models\Property;
 use App\Models\PeriodLock;
@@ -57,6 +58,11 @@ use LogicException;
  *   дялове на сметката отиват при другите наематели); в издаден месец е без
  *   тях — отиват в следващото генериране;
  * - след издаването дяловете не се преизчисляват (поправката е ръчна корекция).
+ *
+ * Ръчната операция по 418 (PROJECT.md, т. 8, 05.12.2026) излиза в следващото
+ * известие на договора като отделен ред „Ръчна операция № N: основание“ със
+ * сумата (и с минус). Редът сочи записа в книгата; нов запис няма. Сторнирана
+ * двойка, която още не е показана, не излиза.
  */
 class Issuer
 {
@@ -282,7 +288,8 @@ class Issuer
     private function statement(CarbonImmutable $start, LeaseContract $lease, array $rows): Statement
     {
         $number = (int) Statement::query()->withoutGlobalScopes()->where('company_id', $lease->company_id)->max('number') + 1;
-        $total = array_sum(array_map(fn ($row) => Cents::from((string) $row['amount']), $rows));
+        $manual = $this->manualLines($lease);
+        $total = array_sum(array_map(fn ($row) => Cents::from((string) $row['amount']), array_merge($rows, $manual)));
 
         $statement = new Statement;
         $statement->forceFill([
@@ -331,7 +338,52 @@ class Issuer
             }
         }
 
+        // Ръчните операции: само ред в известието, записът в книгата вече е направен.
+        foreach ($manual as $row) {
+            (new StatementLine)->forceFill([
+                'statement_id' => $statement->id, 'property_id' => $row['property_id'], 'type' => ChargeType::Other,
+                'amount' => $row['amount'], 'note' => $row['note'], 'ledger_entry_id' => $row['entry'],
+            ])->save();
+        }
+
         return $statement;
+    }
+
+    /**
+     * Ръчните операции по 418 на договора, които още не са в известие (без
+     * сторнирана двойка, в която нито едната не е показана).
+     *
+     * @return list<array{entry: int, property_id: int, amount: string, note: string}>
+     */
+    private function manualLines(LeaseContract $lease): array
+    {
+        $entries = LedgerEntry::query()->withoutGlobalScope(RegistryVisibilityScope::class)
+            ->where('company_id', $lease->company_id)->where('lease_contract_id', $lease->id)
+            ->where('account', LedgerAccount::Tenant->value)->where('kind', LedgerKind::ManualOperation->value)
+            ->whereNotIn('id', StatementLine::query()->withoutGlobalScope(RegistryVisibilityScope::class)->whereNotNull('ledger_entry_id')->select('ledger_entry_id'))
+            ->orderBy('id')->get();
+        if ($entries->isEmpty()) {
+            return [];
+        }
+        $operations = ManualOperation::query()->whereIn('id', $entries->pluck('manual_operation_id')->unique())->get()->keyBy('id');
+        $originals = ManualOperation::query()->whereIn('id', $operations->pluck('reversal_of_id')->filter()->unique())->get()->keyBy('id');
+        $pending = $operations->keys()->flip();
+
+        $lines = [];
+        foreach ($entries as $entry) {
+            $operation = $operations[$entry->manual_operation_id];
+            // Двойка „операция и сторно“, от която нищо не е показано: не излиза.
+            if ($operation->isReversal() ? $pending->has($operation->reversal_of_id)
+                : $operations->contains(fn (ManualOperation $o) => $o->reversal_of_id === $operation->id)) {
+                continue;
+            }
+            $note = $operation->isReversal()
+                ? __('manual.statement_reversal', ['number' => $originals[$operation->reversal_of_id]?->number, 'reason' => $operation->reversal_reason])
+                : __('manual.statement_line', ['number' => $operation->number, 'reason' => $operation->reason]);
+            $lines[] = ['entry' => $entry->id, 'property_id' => (int) $entry->property_id, 'amount' => (string) $entry->amount, 'note' => $note];
+        }
+
+        return $lines;
     }
 
     private function line(ChargeDraft $row): array

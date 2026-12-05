@@ -37,6 +37,20 @@ class LedgerEntry extends Model
         ];
     }
 
+    /** Ръчната операция на записа (05.12.2026), ако е от нея. */
+    public function manualOperation(): BelongsTo
+    {
+        return $this->belongsTo(ManualOperation::class);
+    }
+
+    /** Видът за показване: от групата преводи, а при ръчна операция — и номерът ѝ („ръчна операция № 3“). */
+    public function kindLabel(string $group): string
+    {
+        $label = __($group.'.'.$this->kind->value);
+
+        return $this->manual_operation_id === null ? $label : $label.' № '.$this->manualOperation?->number;
+    }
+
     public function leaseContract(): BelongsTo
     {
         return $this->belongsTo(LeaseContract::class);

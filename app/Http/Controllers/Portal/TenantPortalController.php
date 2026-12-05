@@ -30,6 +30,9 @@ class TenantPortalController extends Controller
             'owes' => $this->portal->owes($tenant),
             'statements' => $this->portal->statements($tenant),
             'payments' => $this->portal->payments($tenant),
+            // Ръчните операции по 418 и 491, с основанието (05.12.2026).
+            'manual' => app(\App\Services\Portal\PortalManualOperations::class)->rows((int) $tenant->company_id, 'lease_contract_id', $leases->pluck('id'),
+                [\App\Enums\LedgerAccount::Tenant, \App\Enums\LedgerAccount::Deposit]),
             'deposits' => $this->portal->deposits($leases),
             'bank' => $this->portal->bank($request->user()),
             'leaseNumbers' => $leases->pluck('number', 'id'),

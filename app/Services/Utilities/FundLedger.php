@@ -68,15 +68,19 @@ final class FundLedger
     {
         $fund = Fund::query()->findOrFail($fund->id);
 
-        $sum = fn (?ChargeType $type) => Cents::from((string) ($this->entries($fund, $from, $to)
-            ->when($type !== null, fn (Builder $q) => $q->where('type', $type->value))
+        $manualKind = LedgerKind::ManualOperation->value;
+        $sum = fn (?ChargeType $type, bool $manual = false) => Cents::from((string) ($this->entries($fund, $from, $to)
+            ->when($type !== null, fn (Builder $q) => $q->where('type', $type->value)->where('kind', '<>', $manualKind))
+            ->when($manual, fn (Builder $q) => $q->where('kind', $manualKind))
             ->sum('amount') ?: '0'));
 
         $collected = -$sum(ChargeType::FixedFee);
         $paid = $sum(ChargeType::Utility);
+        // Ръчните операции (05.12.2026): отделно, със знака на остатъка (внесено във фонда +).
+        $manual = -$sum(null, true);
         $left = -$sum(null);
 
-        return new FundReport(Cents::format($collected), Cents::format($paid), Cents::format($left));
+        return new FundReport(Cents::format($collected), Cents::format($paid), Cents::format($left), Cents::format($manual));
     }
 
     /** Записите на фонда (за периода, ако е даден), по реда им. */

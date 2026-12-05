@@ -208,7 +208,7 @@
                         <td>{{ \App\Support\Format::date($entry->entry_date) }}</td>
                         <td>@if ($entry->property)<a href="/properties/{{ $entry->property_id }}">№ {{ $entry->property->number }}</a>@endif</td>
                         <td class="num">{{ \App\Support\Format::money($entry->amount) }}</td>
-                        <td>{{ __('charges.issue.kinds.'.$entry->kind->value) }}</td>
+                        <td>{{ $entry->kindLabel('charges.issue.kinds') }}</td>
                         <td>{{ $entry->reason }}</td>
                     </tr>
                 @endforeach

@@ -119,9 +119,10 @@ final class Reports
         $month = $month->startOfMonth()->startOfDay();
         $last = $month->endOfMonth()->startOfDay();
 
-        // Само начисленото (без изплащанията, 26.11.2026).
+        // Само начисленото (без изплащанията, 26.11.2026), заедно с ръчните операции по 408 (05.12.2026).
         $sums = LedgerEntry::query()->where('account', LedgerAccount::Owner->value)->whereDate('month', $month->toDateString())
-            ->whereNotIn('kind', \App\Enums\LedgerKind::notAccrual())
+            ->whereNotIn('kind', array_diff(\App\Enums\LedgerKind::notAccrual(), [\App\Enums\LedgerKind::ManualOperation->value]))
+            ->where(\App\Models\ManualOperation::withoutPayouts())
             ->groupBy('owner_contract_id', 'property_id')->selectRaw('owner_contract_id, property_id, SUM(amount) as total')->get();
 
         $groups = [];

@@ -20,6 +20,11 @@ class OwnerPortalController extends Controller
     {
         $owner = $this->portal->owner($request->user(), $owner) ?? abort(404);
 
-        return view('portal.owner', ['owner' => $owner, 'portal' => $this->portal, 'contracts' => $this->portal->contracts($owner)]);
+        $contracts = $this->portal->contracts($owner);
+        // Ръчните операции по 408, с основанието (05.12.2026).
+        $manual = collect(app(\App\Services\Portal\PortalManualOperations::class)->rows((int) $owner->company_id, 'owner_contract_id', $contracts->pluck('id'),
+            [\App\Enums\LedgerAccount::Owner]))->groupBy('contract_id');
+
+        return view('portal.owner', ['owner' => $owner, 'portal' => $this->portal, 'contracts' => $contracts, 'manual' => $manual]);
     }
 }

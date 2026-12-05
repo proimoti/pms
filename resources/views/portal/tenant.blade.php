@@ -75,6 +75,18 @@
         <p class="muted">{{ __('portal.tenant.no_payments') }}</p>
     @endforelse
 
+    @if ($manual !== [])
+        <h2>{{ __('portal.manual.title') }}</h2>
+        @foreach ($manual as $row)
+            <div class="card" style="display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+                <div>{{ $row['date']->format('d.m.Y') }} · {{ __('portal.manual.number', ['number' => $row['number']]) }} · {{ $row['reason'] }}
+                    <div class="muted">{{ __('portal.tenant.contract') }} № {{ $leaseNumbers[$row['contract_id']] ?? '' }} · {{ __('portal.manual.accounts.'.$row['account']) }}</div>
+                </div>
+                <strong>{{ Format::money($row['amount']) }} €</strong>
+            </div>
+        @endforeach
+    @endif
+
     @if ($deposits !== [])
         <h2>{{ __('portal.tenant.deposit.title') }}</h2>
         @foreach ($deposits as $leaseId => $deposit)

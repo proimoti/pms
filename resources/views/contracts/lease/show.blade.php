@@ -178,7 +178,7 @@
                         <td>{{ __('charges.issue.accounts.'.$entry->account->value) }}</td>
                         <td>{{ __('charges.types.'.$entry->type->value) }}</td>
                         <td class="num">{{ Format::money($entry->amount) }}</td>
-                        <td>{{ __('charges.issue.kinds.'.$entry->kind->value) }}</td>
+                        <td>{{ $entry->kindLabel('charges.issue.kinds') }}</td>
                         <td>{{ $entry->reason }}</td>
                     </tr>
                 @endforeach

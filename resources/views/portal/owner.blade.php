@@ -76,6 +76,15 @@
                 </div>
                 <div style="margin-top: 6px;">{{ __('portal.owner.left_total') }}: <strong>@include('portal.owes', ['amount' => $months['left']])</strong></div>
             @endif
+            @if ($manual->has($contract->id))
+                <h3>{{ __('portal.manual.title') }}</h3>
+                @foreach ($manual->get($contract->id) as $row)
+                    <div style="display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 4px;">
+                        <div>{{ $row['date']->format('d.m.Y') }} · {{ __('portal.manual.number', ['number' => $row['number']]) }} · {{ $row['reason'] }}</div>
+                        <strong>{{ Format::money($row['amount']) }} €</strong>
+                    </div>
+                @endforeach
+            @endif
         </div>
     @empty
         <p class="muted">{{ __('portal.owner.no_contracts') }}</p>

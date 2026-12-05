@@ -9,7 +9,7 @@ return [
     'movements' => [
         'issue' => 'Начислен', 'correction' => 'Корекция на начисления', 'manual' => 'Ръчна корекция',
         'opening' => 'Начално салдо: начислен и внесен', 'opening_reversal' => 'Сторно на началното салдо',
-        'deposit_offset' => 'Прихванат срещу дълга', 'deposit_refund' => 'Върнат на наемателя', 'deposit_income' => 'Задържан като приход',
+        'deposit_offset' => 'Прихванат срещу дълга', 'deposit_refund' => 'Върнат на наемателя', 'deposit_income' => 'Задържан като приход', 'manual_operation' => 'Ръчна операция',
         'reversal' => 'Сторно: :movement',
     ],
     'new' => 'Приключи депозита',

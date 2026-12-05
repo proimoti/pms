@@ -4,6 +4,7 @@ namespace App\Services\Payments;
 
 use App\Enums\LedgerAccount;
 use App\Enums\LedgerKind;
+use App\Models\ManualOperation;
 use App\Services\Charges\Cents;
 use Illuminate\Support\Facades\DB;
 
@@ -21,7 +22,9 @@ final class OwnerAllocation
     public function forContract(int $companyId, int $contractId): array
     {
         $entries = DB::table('ledger_entries')->where('company_id', $companyId)->where('owner_contract_id', $contractId)
-            ->where('account', LedgerAccount::Owner->value)->get(['month', 'property_id', 'amount', 'kind']);
+            ->where('account', LedgerAccount::Owner->value)->get(['month', 'property_id', 'amount', 'kind', 'manual_operation_id']);
+        // Ръчна операция „дебит 408 – Каса/Банка“ е изплащане (05.12.2026).
+        $manualPayouts = ManualOperation::payoutIds()->whereIn('id', $entries->pluck('manual_operation_id')->filter()->unique())->pluck('id')->all();
         $numbers = DB::table('properties')->where('company_id', $companyId)->whereIn('id', $entries->pluck('property_id')->unique())->pluck('number', 'id');
 
         $groups = [];
@@ -29,7 +32,7 @@ final class OwnerAllocation
         $paidOut = 0;
         foreach ($entries as $e) {
             $cents = Cents::from((string) $e->amount);
-            if (in_array($e->kind, [LedgerKind::Payout->value, LedgerKind::PayoutReversal->value], true)) {
+            if (in_array($e->kind, [LedgerKind::Payout->value, LedgerKind::PayoutReversal->value], true) || in_array($e->manual_operation_id, $manualPayouts)) {
                 $available -= $cents;
                 $paidOut -= $cents;
                 continue;

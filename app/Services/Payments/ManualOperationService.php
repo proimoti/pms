@@ -31,7 +31,8 @@ use Illuminate\Validation\ValidationException;
  * - сметки „дебит – кредит“ от тези, които програмата познава (ManualAccount);
  *   поне едната страна е от книгата и двете страни не са едно и също;
  * - аналитиката се избира: договор и имот (418, 491, 408; имотът е в договора),
- *   абонат (407; не архивиран и не към фонд; при няколко имота — един от тях),
+ *   абонат (407; не архивиран и не към фонд; при няколко имота — един от тях;
+ *   по избор платена сметка на абоната — тогава и в „Неразпределени“),
  *   фонд (не архивиран);
  * - датата не е в бъдещето и не е преди началните салда;
  * - страните от книгата са записи с вид „ръчна операция“ за месеца на датата;
@@ -43,7 +44,7 @@ final class ManualOperationService
 {
     private const SIDES = ['debit', 'credit'];
 
-    private const ANALYTICS = ['lease_contract_id', 'owner_contract_id', 'property_id', 'utility_account_id', 'fund_id'];
+    private const ANALYTICS = ManualOperation::ANALYTICS;
 
     private function companyId(): int
     {
@@ -224,7 +225,8 @@ final class ManualOperationService
             $attributes = [
                 'account' => $account->ledgerAccount(), 'type' => $account->chargeType(), 'manual_operation_id' => $operation->id,
                 'lease_contract_id' => $values['lease_contract_id'], 'owner_contract_id' => $values['owner_contract_id'],
-                'property_id' => $values['property_id'], 'fund_id' => $values['fund_id'], 'reason' => $operation->reason,
+                'property_id' => $values['property_id'], 'fund_id' => $values['fund_id'], 'paid_utility_bill_id' => $values['paid_utility_bill_id'],
+                'reason' => $operation->reason,
             ];
             if ($values['lease_contract_id'] !== null) {
                 $attributes['tenant_id'] = LeaseContract::query()->withoutGlobalScopes()->where('company_id', $operation->company_id)
@@ -303,7 +305,19 @@ final class ManualOperationService
                     return null;
                 }
 
-                return ['utility_account_id' => $meter->id, 'property_id' => $property] + $values;
+                // Платената сметка (по избор): на същия абонат и с дял за имота (05.12.2026).
+                $bill = null;
+                if (! in_array($input['paid_utility_bill_id'] ?? null, [null, ''], true)) {
+                    $bill = $id('paid_utility_bill_id') === null ? null : DB::table('paid_utility_bills')->where('company_id', $meter->company_id)
+                        ->where('utility_account_id', $meter->id)->where('id', $id('paid_utility_bill_id'))->value('id');
+                    if ($bill === null) {
+                        $errors->add($side.'.paid_utility_bill_id', __('manual.errors.bill'));
+
+                        return null;
+                    }
+                }
+
+                return ['utility_account_id' => $meter->id, 'property_id' => $property, 'paid_utility_bill_id' => $bill === null ? null : (int) $bill] + $values;
 
             case ManualAccount::Fund:
                 $fund = $id('fund_id') === null ? null : Fund::query()->withoutGlobalScope(RegistryVisibilityScope::class)->find($id('fund_id'));

@@ -31,7 +31,7 @@ class ManualOperation extends Model
         $casts = ['operated_on' => 'immutable_date', 'amount' => 'decimal:2', 'in_export' => 'boolean', 'number' => 'integer',
             'reversal_of_id' => 'integer', 'created_by' => 'integer'];
         foreach (['debit', 'credit'] as $side) {
-            foreach (['lease_contract_id', 'owner_contract_id', 'property_id', 'utility_account_id', 'fund_id'] as $column) {
+            foreach (self::ANALYTICS as $column) {
                 $casts[$side.'_'.$column] = 'integer';
             }
         }
@@ -49,11 +49,30 @@ class ManualOperation extends Model
         return ManualAccount::from($this->credit_account);
     }
 
-    /** Аналитиката на страната: [договор за наем, договор за управление, имот, абонат, фонд]. */
+    /** Аналитиката на страната: договор за наем, договор за управление, имот, абонат, фонд, платена сметка (при 407). */
+    public const ANALYTICS = ['lease_contract_id', 'owner_contract_id', 'property_id', 'utility_account_id', 'fund_id', 'paid_utility_bill_id'];
+
+    /**
+     * Изплащане към собственик (PROJECT.md, т. 8, 05.12.2026): дебит 408 с другата
+     * страна „Каса“ или „Банка“ — и сторното му (то пази страните). Броят се като
+     * изплатено, не като корекция на начисленото. Връща номерата (id) на операциите.
+     */
+    public static function payoutIds(): \Illuminate\Database\Query\Builder
+    {
+        return \Illuminate\Support\Facades\DB::table('manual_operations')->select('id')
+            ->where('debit_account', ManualAccount::Owner->value)->whereIn('credit_account', [ManualAccount::Cash->value, ManualAccount::Bank->value]);
+    }
+
+    /** Условие за записите в книгата: без ръчните изплащания към собственик. */
+    public static function withoutPayouts(): \Closure
+    {
+        return fn ($q) => $q->whereNull('manual_operation_id')->orWhereNotIn('manual_operation_id', self::payoutIds());
+    }
+
     public function side(string $side): array
     {
         $values = [];
-        foreach (['lease_contract_id', 'owner_contract_id', 'property_id', 'utility_account_id', 'fund_id'] as $column) {
+        foreach (self::ANALYTICS as $column) {
             $values[$column] = $this->{$side.'_'.$column};
         }
 
