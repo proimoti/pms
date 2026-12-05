@@ -25,8 +25,7 @@ use Illuminate\Validation\ValidationException;
 final class ExportBatches
 {
     /** Видовете записи, които не влизат в пакетите. */
-    public const NOT_EXPORTED = ['payment', 'payment_reversal', 'payout', 'payout_reversal', 'opening', 'opening_reversal', 'deposit_refund',
-        'manual_operation']; // ръчната операция: до стъпката за експорта (05.12.2026)
+    public const NOT_EXPORTED = ['payment', 'payment_reversal', 'payout', 'payout_reversal', 'opening', 'opening_reversal', 'deposit_refund'];
 
     public function __construct(private readonly ExportSettings $settings) {}
 
@@ -47,6 +46,9 @@ final class ExportBatches
         // Плащанията и изплащанията не се експортират (PROJECT.md, т. 4 и „Плащания и салда“).
         return $this->ledger()->whereDate('month', $month->startOfMonth()->toDateString())
             ->whereNotIn('kind', self::NOT_EXPORTED)
+            // Ръчната операция — само с отметката „влиза в експорта“ (05.12.2026).
+            ->where(fn ($q) => $q->whereNull('manual_operation_id')->orWhereIn('manual_operation_id',
+                DB::table('manual_operations')->where('company_id', $this->companyId())->where('in_export', true)->select('id')))
             ->whereNotIn('id', ExportBatchEntry::query()->select('ledger_entry_id'));
     }
 

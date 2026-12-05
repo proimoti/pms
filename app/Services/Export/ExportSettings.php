@@ -21,6 +21,9 @@ use App\Models\UtilityAccount;
  */
 final class ExportSettings
 {
+    /** Настройките за сметките на ръчната операция извън книгата: ключ => сметка в ManualAccount. */
+    public const MANUAL = ['manual_cash' => 'cash', 'manual_bank' => 'bank', 'manual_income' => 'income', 'manual_expense' => 'expense'];
+
     /** @return array<string, string> ключ => вид */
     public static function keys(): array
     {
@@ -32,6 +35,10 @@ final class ExportSettings
         }
         $keys += ['revenue_penalty' => 'account', 'revenue_other' => 'account', 'manager_cost' => 'account', 'deposit_income' => 'account',
             'include_paid_bills' => 'flag', 'bank_epay' => 'account', 'bank_easypay' => 'account'];
+        // Ръчна операция (05.12.2026): сметките извън разчетите.
+        foreach (array_keys(self::MANUAL) as $key) {
+            $keys[$key] = 'account';
+        }
         foreach (UtilityKind::cases() as $kind) {
             $keys['kind_'.$kind->value] = 'code';
         }
@@ -113,6 +120,9 @@ final class ExportSettings
                 $key === 'deposit_income' => \App\Models\LedgerEntry::query()->withoutGlobalScopes()->where('company_id', \App\Models\Scopes\CompanyScope::restrictedCompanyId())
                     ->where('kind', \App\Enums\LedgerKind::DepositIncome->value)->exists(),
                 $type === 'code' => in_array(substr($key, 5), $kindsInUse, true),
+                // Сметките на ръчната операция — само ако има операция за експорт, която ги ползва (05.12.2026).
+                isset(self::MANUAL[$key]) => \App\Models\ManualOperation::query()->where('in_export', true)
+                    ->where(fn ($q) => $q->where('debit_account', self::MANUAL[$key])->orWhere('credit_account', self::MANUAL[$key]))->exists(),
                 default => true,
             };
             if ($required && $this->get($key) === null) {

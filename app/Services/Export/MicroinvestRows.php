@@ -24,7 +24,10 @@ use Illuminate\Support\Facades\DB;
  * - фиксирана такса: 418/… → фонд/номера на фонда;
  * - депозит 418 → 491/договор/имот; неустойка и „Друго“ → сметките от настройките;
  * - платена сметка (по настройка): 407/… → банка (ePay/EasyPay); платена от фонда: фонд → банка;
- * - за сметка на управителя: разход → 407/….
+ * - за сметка на управителя: разход → 407/…;
+ * - ръчна операция с отметка за експорт (05.12.2026): един ред „дебит – кредит“
+ *   със страните ѝ (каса, банка, приход и разход — от настройките), основание
+ *   „Ръчна операция“, документ — номерът ѝ; сторното е същият ред с минус.
  *
  * Сверката: по всяка синтетична сметка на разчетите (418, 491, 408, 407, фонд)
  * „дебит минус кредит“ във файла трябва да е равно на сбора в книгата.
@@ -93,6 +96,24 @@ final class MicroinvestRows
             return $contracts[$id] ?? null;
         };
 
+        // Ръчните операции на пакета и сметката на всяка страна.
+        $manual = DB::table('manual_operations')->where('company_id', $companyId)
+            ->whereIn('id', $entries->pluck('manual_operation_id')->filter()->unique())->get()->keyBy('id');
+        $manualSide = function (object $op, string $side) use ($s, $leases, $properties, $contracts, $utility, $fund): string {
+            $p = $properties[$op->{$side.'_property_id'}] ?? '?';
+            $l = $leases[$op->{$side.'_lease_contract_id'}] ?? '?';
+
+            return match ($op->{$side.'_account'}) {
+                '418' => $s->get('tenant').'/'.$l.'/'.$p,
+                '491' => $s->get('deposit').'/'.$l.'/'.$p,
+                '408' => $s->get('owner').'/'.($contracts[$op->{$side.'_owner_contract_id'}]->number ?? '?').'/'.$p,
+                '407' => $utility($op->{$side.'_utility_account_id'}, $op->{$side.'_property_id'}),
+                'fund' => $fund($op->{$side.'_fund_id'}),
+                default => (string) ($s->get(array_search($op->{$side.'_account'}, ExportSettings::MANUAL, true) ?: '') ?? '?'),
+            };
+        };
+        $manualDone = [];
+
         $rows = [];
         $row = fn (int $cents, string $debit, string $credit, string $basis, string $document) => ['cents' => $cents, 'debit' => $debit, 'credit' => $credit, 'basis' => $basis, 'document' => $document];
         $toOwner = [];     // [договор][имот] => наем към 408 в този пакет
@@ -105,6 +126,18 @@ final class MicroinvestRows
             $account = LedgerAccount::from($e->account);
             $kind = LedgerKind::from($e->kind);
             $type = ChargeType::from($e->type);
+
+            if ($kind === LedgerKind::ManualOperation) {
+                $included[] = $e;
+                $op = $manual[$e->manual_operation_id] ?? null;
+                if ($op !== null && ! isset($manualDone[$op->id])) {
+                    $manualDone[$op->id] = true;
+                    $rows[] = $row(($op->reversal_of_id === null ? 1 : -1) * Cents::from((string) $op->amount), $manualSide($op, 'debit'), $manualSide($op, 'credit'),
+                        __('export.file.basis.manual'), (string) $op->number);
+                }
+
+                continue;
+            }
 
             if ($account === LedgerAccount::Tenant) {
                 $included[] = $e;
