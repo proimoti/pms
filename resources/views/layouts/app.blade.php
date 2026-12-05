@@ -184,6 +184,7 @@
             <p class="group">{{ $title }}</p>
             @foreach (__('registry.menu_items.'.$group) as $section)
                 @continue(in_array($section, __('registry.menu_manage_only'), true) && ! \App\Models\Concerns\WorksheetRules::canManage(auth()->user()))
+                @continue(in_array($section, __('registry.menu_admin_only'), true) && ! auth()->user()->is_company_admin)
                 <a class="item sub" href="/{{ $section }}" @if (request()->is($section, $section.'/*')) aria-current="page" @endif>{{ __('registry.sections.'.$section) }}</a>
             @endforeach
         @endforeach

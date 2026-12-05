@@ -118,5 +118,6 @@
         </ul>
     @endif
 
+    @if (! $fund->archived_at)@include('manual.button', ['account' => 'fund', 'field' => 'fund_id', 'id' => $fund->id])@endif
     @include('registry.partials.record-actions', ['section' => 'funds', 'record' => $fund])
 @endsection

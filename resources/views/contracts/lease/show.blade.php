@@ -191,5 +191,6 @@
     @include('deposits.list', ['contract' => $contract, 'entries' => $depositEntries, 'held' => $heldDeposit, 'paid' => $depositPaid,
         'closings' => $closings, 'closingReversals' => $closingReversals, 'canPay' => $canPay])
 
+    @include('manual.button', ['account' => '418', 'field' => 'lease_contract_id', 'id' => $contract->id])
     @include('registry.partials.record-actions', ['section' => 'lease-contracts', 'record' => $contract])
 @endsection

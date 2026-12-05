@@ -217,5 +217,6 @@
         </div>
     @endif
 
+    @include('manual.button', ['account' => '408', 'field' => 'owner_contract_id', 'id' => $contract->id])
     @include('registry.partials.record-actions', ['section' => 'owner-contracts', 'record' => $contract])
 @endsection

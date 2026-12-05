@@ -61,5 +61,7 @@
         <p class="muted">{{ __('utilities.hints.remainder', ['number' => $account->properties->last()->property?->number]) }}</p>
     @endif
 
+    {{-- Абонат към фонд: операцията е по фонда. --}}
+    @if (! $account->archived_at && ! $account->fund_id)@include('manual.button', ['account' => '407', 'field' => 'utility_account_id', 'id' => $account->id])@endif
     @include('registry.partials.record-actions', ['section' => 'utility-accounts', 'record' => $account])
 @endsection

@@ -207,6 +207,12 @@ Route::middleware('auth')->group(function () {
         Route::get('lease-contracts/{contract}/deposit-closings/create', [\App\Http\Controllers\Payments\DepositClosingController::class, 'create'])->middleware($manage)->name('deposits.create');
         Route::post('lease-contracts/{contract}/deposit-closings', [\App\Http\Controllers\Payments\DepositClosingController::class, 'store'])->middleware($manage)->name('deposits.store');
         Route::post('deposit-closings/{closing}/reverse', [\App\Http\Controllers\Payments\DepositClosingController::class, 'reverse'])->middleware($manage)->name('deposits.reverse');
+        // Ръчна операция (05.12.2026): само администраторът на фирмата (проверка в контролера).
+        Route::get('manual-operations', [\App\Http\Controllers\Payments\ManualOperationController::class, 'index'])->name('manual.index');
+        Route::get('manual-operations/create', [\App\Http\Controllers\Payments\ManualOperationController::class, 'create'])->name('manual.create');
+        Route::post('manual-operations', [\App\Http\Controllers\Payments\ManualOperationController::class, 'store'])->name('manual.store');
+        Route::get('manual-operations/{operation}', [\App\Http\Controllers\Payments\ManualOperationController::class, 'show'])->name('manual.show');
+        Route::post('manual-operations/{operation}/reverse', [\App\Http\Controllers\Payments\ManualOperationController::class, 'reverse'])->name('manual.reverse');
         // Експорт към Микроинвест (26.11.2026): само управляващият начисленията.
         Route::get('export', [\App\Http\Controllers\Charges\ExportController::class, 'index'])->middleware($manage)->name('export.index');
         Route::post('export/batches', [\App\Http\Controllers\Charges\ExportController::class, 'store'])->middleware($manage)->name('export.store');

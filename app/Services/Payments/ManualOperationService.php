@@ -334,8 +334,39 @@ final class ManualOperationService
         }
     }
 
-    /** Кратко описание на страната за журнала, например „418 / договор 15 / имот 601“. */
-    private function describe(ManualOperation $operation, string $side): string
+    /**
+     * Преглед преди запис (стъпка 3): салдото на всяка страна от книгата преди и
+     * след операцията, в центове, със знака на книгата. Каса, банка, приход и
+     * разход не са в книгата. Нищо не записва.
+     *
+     * @param  array{cents: int, sides: array<string, array{account: ManualAccount, values: array<string, ?int>}>}  $valid  от validate()
+     * @return list<array{side: string, account: ManualAccount, before: int, after: int}>
+     */
+    public function balances(array $valid): array
+    {
+        $rows = [];
+        foreach ($valid['sides'] as $side => ['account' => $account, 'values' => $values]) {
+            if (! $account->inLedger()) {
+                continue;
+            }
+            $query = LedgerEntry::query()->withoutGlobalScope(RegistryVisibilityScope::class)->where('company_id', $this->companyId())
+                ->where('account', $account->ledgerAccount()->value);
+            match ($account) {
+                ManualAccount::Tenant, ManualAccount::Deposit => $query->where('lease_contract_id', $values['lease_contract_id']),
+                ManualAccount::Owner => $query->where('owner_contract_id', $values['owner_contract_id']),
+                ManualAccount::Fund => $query->where('fund_id', $values['fund_id']),
+                default => $query->where('property_id', $values['property_id'])->whereNull('fund_id'),
+            };
+            $before = Cents::from((string) ($query->sum('amount') ?: '0'));
+            $change = $account->debitSign() * ($side === 'debit' ? 1 : -1) * $valid['cents'];
+            $rows[] = ['side' => $side, 'account' => $account, 'before' => $before, 'after' => $before + $change];
+        }
+
+        return $rows;
+    }
+
+    /** Кратко описание на страната за журнала и екрана, например „418 / договор 15 / имот 601“. */
+    public function describe(ManualOperation $operation, string $side): string
     {
         $account = ManualAccount::from($operation->{$side.'_account'});
         $values = $operation->side($side);
