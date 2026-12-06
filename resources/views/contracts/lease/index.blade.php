@@ -6,7 +6,7 @@
 @section('width', 'list')
 
 @section('content')
-    @include('registry.partials.toolbar', ['section' => 'lease-contracts'])
+    @include('registry.partials.toolbar', ['section' => 'lease-contracts', 'shows' => \App\Http\Controllers\Contracts\LeaseContractController::SHOWS, 'showLabel' => 'contracts.screens.show.'])
 
     @if ($contracts->isEmpty())
         <p class="muted">{{ __('registry.empty') }}</p>
@@ -36,8 +36,8 @@
                         <td class="num">{{ $latest->isEmpty() ? __('registry.none') : Format::money(number_format($latest->sum(fn ($line) => (float) $line->rent), 2, '.', '')) }}</td>
                         <td>{{ Format::date($contract->signed_on) }}</td>
                         <td>{{ Format::date($contract->end_on) }}</td>
-                        @php($state = $contract->stateOn())
-                        <td><span class="badge state-{{ $state }}">{{ __('contracts.screens.states.'.$state) }}</span></td>
+                        @php([$state, $stateDate] = $contract->screenStateOn())
+                        <td><span class="badge cs-{{ $state }}">{{ __('contracts.screens.states.'.$state, ['date' => Format::date($stateDate)]) }}</span></td>
                     </tr>
                 @endforeach
                 </tbody>

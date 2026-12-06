@@ -131,7 +131,11 @@ class LookTest extends ScreenTestCase
         foreach (array_keys($this->lists) as $section) {
             $html = $this->get("/{$section}")->assertOk()->getContent();
             $this->assertStringContainsString('class="seg"', $html, $section);
-            foreach (['all' => __('registry.show_all'), 'active' => __('registry.show_active'), 'archived' => __('registry.show_archived')] as $show => $label) {
+            // Договорите имат свой превключвател (05.12.2026): „Действащи · Предстоящи · Прекратени · Всички · Архивирани“.
+            $labels = str_ends_with($section, '-contracts')
+                ? __('contracts.screens.show')
+                : ['all' => __('registry.show_all'), 'active' => __('registry.show_active'), 'archived' => __('registry.show_archived')];
+            foreach ($labels as $show => $label) {
                 $this->assertStringContainsString('href="/'.$section.'?show='.$show.'"', $html, $section);
                 $this->assertStringContainsString('>'.$label.'</a>', $html, $section);
             }
@@ -178,11 +182,12 @@ class LookTest extends ScreenTestCase
 
     public function test_the_state_is_a_coloured_label(): void
     {
+        // Цветовете на договорите по състояния (05.12.2026): ContractStatesTest.
         $this->get('/lease-contracts?show=all')
-            ->assertSee('<span class="badge state-active">'.__('contracts.screens.states.active').'</span>', false)
-            ->assertSee('<span class="badge state-terminated">'.__('contracts.screens.states.terminated').'</span>', false);
+            ->assertSee('<span class="badge cs-active">'.__('contracts.screens.states.active').'</span>', false)
+            ->assertSee('<span class="badge cs-terminated">'.__('contracts.screens.states.terminated').'</span>', false);
         $this->get('/owner-contracts')
-            ->assertSee('<span class="badge state-active">'.__('contracts.screens.states.active').'</span>', false);
+            ->assertSee('<span class="badge cs-active">'.__('contracts.screens.states.active').'</span>', false);
     }
 
     public function test_the_worksheet_keeps_its_look(): void

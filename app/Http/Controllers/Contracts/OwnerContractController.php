@@ -27,7 +27,10 @@ use Illuminate\View\View;
  */
 class OwnerContractController extends RegistryController
 {
-    use ContractForm;
+    use ContractForm, ContractList;
+
+    /** Превключвателят над списъка; по подразбиране „Действащи“ (05.12.2026). */
+    public const SHOWS = ['active', 'upcoming', 'terminated', 'all', 'archived'];
 
     /** Редове за имоти при отваряне на формата; бутонът „Добави още имоти“ добавя още. */
     private const EMPTY_LINES = 1;

@@ -25,7 +25,10 @@ use Illuminate\View\View;
  */
 class LeaseContractController extends RegistryController
 {
-    use ContractForm;
+    use ContractForm, ContractList;
+
+    /** Превключвателят над списъка; по подразбиране „Действащи“ (05.12.2026). */
+    public const SHOWS = ['active', 'upcoming', 'terminated', 'all', 'archived'];
 
     public function __construct(private readonly LeaseContractService $leases) {}
 

@@ -23,22 +23,24 @@ abstract class RegistryController extends Controller
     /** Добавя условията за търсене по текста $term (вече обезопасен за LIKE). */
     abstract protected function applySearch(Builder $query, string $term, string $likeTerm): void;
 
-    /** Кои записи показва списъкът: „all“, „active“ (по подразбиране) или „archived“ (24.11.2026). */
-    public static function shown(Request $request): string
+    /** Изборите в превключвателя над списъка; по подразбиране е „active“. */
+    public const SHOWS = ['all', 'active', 'archived'];
+
+    /**
+     * Кои записи показва списъкът: „all“, „active“ (по подразбиране) или „archived“ (24.11.2026).
+     * Договорите имат свои избори (SHOWS в контролерите на договорите, 05.12.2026).
+     */
+    public static function shown(Request $request, array $options = self::SHOWS): string
     {
         $show = (string) $request->query('show', $request->boolean('archived') ? 'archived' : 'active');
 
-        return in_array($show, ['all', 'active', 'archived'], true) ? $show : 'active';
+        return in_array($show, $options, true) ? $show : 'active';
     }
 
-    /** Списък: всички, активните или архивираните, с търсене. */
+    /** Списък: според превключвателя, с търсене. */
     protected function listQuery(Request $request, Builder $query): Builder
     {
-        match (self::shown($request)) {
-            'archived' => $query->archived(),
-            'active' => $query->active(),
-            'all' => $query,
-        };
+        $this->applyShown($query, self::shown($request, static::SHOWS));
 
         $term = trim((string) $request->query('q', ''));
 
@@ -49,6 +51,16 @@ abstract class RegistryController extends Controller
         }
 
         return $query;
+    }
+
+    /** Всички, активните или архивираните. */
+    protected function applyShown(Builder $query, string $shown): void
+    {
+        match ($shown) {
+            'archived' => $query->archived(),
+            'active' => $query->active(),
+            default => null,
+        };
     }
 
     protected function paginate(Builder $query)

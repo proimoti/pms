@@ -5,6 +5,7 @@ namespace App\Models\Concerns;
 use App\Models\Property;
 use App\Services\ContractService;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -119,6 +120,66 @@ trait ContractHeader
             $this->isActiveOn($day) => 'active',
             ($start = $this->startsOn()) !== null && $start->gt($day) => 'upcoming',
             default => 'empty',
+        };
+    }
+
+    /**
+     * Надписът в списъците (05.12.2026): освен stateOn() различава в „Действащи“
+     * изтекъл срок, договор без имот и прекратяване с бъдеща дата.
+     * Връща [ключ, дата за надписа или null]. Ключове: active, expired, empty,
+     * terminating, upcoming, terminated, archived.
+     *
+     * @return array{0: string, 1: ?CarbonImmutable}
+     */
+    public function screenStateOn($date = null): array
+    {
+        $day = CarbonImmutable::parse($date ?? today())->startOfDay();
+
+        // Редът е важен (06.12.2026): Архивиран → Прекратен → Предстои → Без имот →
+        // Прекратява се на … → Изтекъл срок → Действа. „Без имот“ е само за договори,
+        // които иначе биха били в „Действащи“.
+        return match (true) {
+            $this->isArchived() => ['archived', null],
+            $this->terminated_on !== null && $day->gte($this->terminated_on) => ['terminated', null],
+            $this->isUpcomingOn($day) => ['upcoming', null],
+            $this->linesOn($day)->isEmpty() => ['empty', null],
+            $this->terminated_on !== null => ['terminating', $this->terminated_on],
+            // Като справката „Изтекли договори“: срокът е минал, а договорът не е прекратен.
+            $this->end_on !== null && $this->end_on->lt($day) => ['expired', null],
+            default => ['active', null],
+        };
+    }
+
+    /**
+     * Предстои: нито един имот още не е започнал, а има имоти с бъдещо начало
+     * или (без нито един имот) датата на договора е в бъдещето.
+     */
+    private function isUpcomingOn(CarbonImmutable $day): bool
+    {
+        $start = $this->startsOn();
+
+        return $start !== null ? $start->gt($day) : ($this->signed_on !== null && $this->signed_on->gt($day));
+    }
+
+    /**
+     * Превключвателят над списъка на договорите (05.12.2026). Същите правила
+     * като screenStateOn(), но в заявката, за да работят страниците по 50.
+     */
+    public function scopeShownOn(Builder $query, string $shown, $date = null): void
+    {
+        $day = CarbonImmutable::parse($date ?? today())->toDateString();
+        $notTerminated = fn (Builder $q) => $q->whereNull($this->qualifyColumn('terminated_on'))
+            ->orWhere($this->qualifyColumn('terminated_on'), '>', $day);
+        // Предстои: нито един имот не е започнал, а има имоти или датата на договора е в бъдещето.
+        $upcoming = fn (Builder $q) => $q->whereDoesntHave('lines', fn (Builder $line) => $line->where('valid_from', '<=', $day))
+            ->where(fn (Builder $q) => $q->whereHas('lines')->orWhere($this->qualifyColumn('signed_on'), '>', $day)); // signed_on е задължителна
+
+        match ($shown) {
+            'archived' => $query->archived(),
+            'terminated' => $query->active()->where($this->qualifyColumn('terminated_on'), '<=', $day),
+            'upcoming' => $query->active()->where($notTerminated)->where($upcoming),
+            'active' => $query->active()->where($notTerminated)->whereNot($upcoming),
+            default => $query->active(),
         };
     }
 

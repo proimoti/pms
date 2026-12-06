@@ -162,6 +162,13 @@
         .badge.state-active { background: #e4f3ea; color: var(--ok); }
         .badge.state-upcoming { background: var(--accent-soft); color: var(--accent); }
         .badge.state-terminated, .badge.state-archived, .badge.state-empty { background: #eef0f3; color: #4a5160; }
+        /* Състоянието на договор в списъците (05.12.2026). */
+        .badge.cs-active, .badge.cs-terminating { background: #e4f3ea; color: var(--ok); }
+        .badge.cs-expired { background: #ffedd5; color: #9a3412; }
+        .badge.cs-empty { background: #fef9c3; color: #713f12; }
+        .badge.cs-upcoming { background: var(--accent-soft); color: var(--accent); }
+        .badge.cs-terminated { background: #eef0f3; color: #4a5160; }
+        .badge.cs-archived { background: #4b5563; color: #fff; }
         .month-switch { display: inline-flex; align-items: center; gap: 4px; }
         .month-switch a { display: inline-flex; width: 30px; height: 30px; align-items: center; justify-content: center; border: 1px solid var(--line-strong); border-radius: var(--radius); text-decoration: none; color: var(--text); background: var(--card); font-size: 18px; }
         .month-switch a:hover { background: var(--hover); }
