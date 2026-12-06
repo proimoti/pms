@@ -166,16 +166,47 @@ class HomeScreenTest extends ScreenTestCase
         $this->own($late);
         $expired = $this->tenantLease($late, 'Елена Измислена', '2026-02-01', ['end_on' => '2026-10-31']);
 
+        // Още един изтичащ (наем) и изтекъл договор за управление (06.12.2026).
+        $soon2 = Property::factory()->create(['company_id' => $this->company->id, 'number' => 110]);
+        $this->own($soon2);
+        $expiring2 = $this->tenantLease($soon2, 'Захари Измислен', '2026-06-01', ['end_on' => '2026-12-20']);
+        $managed = Property::factory()->create(['company_id' => $this->company->id, 'number' => 111]);
+        $management = app(OwnerContractService::class)->create(['type' => OwnerContractType::Own, 'signed_on' => '2026-01-01', 'lines' => [['property_id' => $managed->id]]]);
+        $management->update(['end_on' => '2026-09-30']);
+        // Изтича след 47 дни: не е „до 30 дни“.
+        $later = Property::factory()->create(['company_id' => $this->company->id, 'number' => 112]);
+        $this->own($later);
+        $this->tenantLease($later, 'Борис Измислен', '2026-06-01', ['end_on' => '2027-01-10']);
+
         $follow = $this->section('home-follow');
 
-        $this->assertStringContainsString('href="/lease-contracts/'.$expiring->id.'"', $follow);
-        $this->assertStringContainsString(__('home.follow.expiring', ['number' => $expiring->number, 'name' => 'Христо Измислен', 'date' => '15.12.2026']), $follow);
-        $this->assertStringContainsString(__('home.follow.days', ['days' => 21]), $follow);
-        $this->assertStringContainsString('href="/lease-contracts/'.$expired->id.'"', $follow);
-        $this->assertStringContainsString(__('home.follow.expired', ['number' => $expired->number, 'name' => 'Елена Измислена']), $follow);
-        $this->assertStringContainsString(__('home.follow.since', ['date' => '31.10.2026']), $follow);
-        // Свободни: само № 102 (№ 108 е зает до днес по договора с изтекъл срок).
-        $this->assertMatchesRegularExpression('#<a class="home-row" href="/reports/vacant"><span>'.preg_quote(__('home.follow.vacant'), '#').'</span><span[^>]*>1</span></a>#', $follow);
+        // По един ред на група, с броя и връзка към справката (06.12.2026).
+        $this->assertMatchesRegularExpression('#<a class="home-row" href="/reports/expiring"><span>Изтичат до 30 дни</span><span class="meta">2</span></a>#u', $follow);
+        $this->assertMatchesRegularExpression('#<a class="home-row" href="/reports/expired"><span>Изтекъл срок</span><span class="meta">2</span></a>#u', $follow, 'и наем, и управление');
+        $this->assertSame(1, substr_count($follow, 'href="/reports/expiring"'));
+        $this->assertSame(1, substr_count($follow, 'href="/reports/expired"'));
+        // Без отделен ред за всеки договор.
+        foreach ([$expiring, $expiring2, $expired] as $lease) {
+            $this->assertStringNotContainsString('href="/lease-contracts/'.$lease->id.'"', $follow);
+        }
+        $this->assertStringNotContainsString('href="/owner-contracts/'.$management->id.'"', $follow);
+        $this->assertStringNotContainsString('Христо Измислен', $follow);
+        $this->assertStringNotContainsString('Елена Измислена', $follow);
+        // Броят е същият като в справките.
+        $this->get('/reports/expiring')->assertSee('Христо Измислен')->assertSee('Захари Измислен');
+        $this->get('/reports/expired')->assertSee('Елена Измислена');
+        // Свободни: само № 102 (№ 108 е зает до днес по договора с изтекъл срок; 111 е собствен, без наем).
+        $this->assertMatchesRegularExpression('#<a class="home-row" href="/reports/vacant"><span>'.preg_quote(__('home.follow.vacant'), '#').'</span><span[^>]*>2</span></a>#', $follow);
+    }
+
+    public function test_a_group_with_no_contracts_has_no_row(): void
+    {
+        $follow = $this->section('home-follow');
+
+        $this->assertStringNotContainsString('href="/reports/expiring"', $follow);
+        $this->assertStringNotContainsString('href="/reports/expired"', $follow);
+        $this->assertStringNotContainsString('Изтичат до 30 дни', $follow);
+        $this->assertStringNotContainsString('Изтекъл срок', $follow);
     }
 
     public function test_read_only_staff_without_manage_rights_sees_fewer_buttons(): void

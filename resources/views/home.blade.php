@@ -94,12 +94,13 @@
 
         <section class="home-card" id="home-follow">
             <h2>{{ __('home.follow.title') }}</h2>
-            @foreach ($home['follow']['expiring'] as $row)
-                <a class="home-row" href="/lease-contracts/{{ $row['contract']->id }}"><span>{{ __('home.follow.expiring', ['number' => $row['contract']->number, 'name' => $row['contract']->tenant?->name, 'date' => Format::date($row['end_on'])]) }}</span><span class="meta">{{ __('home.follow.days', ['days' => $row['days']]) }}</span></a>
-            @endforeach
-            @foreach ($home['follow']['expired'] as $row)
-                <a class="home-row" href="/{{ $row['kind'] === 'lease' ? 'lease-contracts' : 'owner-contracts' }}/{{ $row['contract']->id }}"><span>{{ __($row['kind'] === 'lease' ? 'home.follow.expired' : 'home.follow.expired_owner', ['number' => $row['contract']->number, 'name' => $row['party']]) }}</span><span class="meta">{{ __('home.follow.since', ['date' => Format::date($row['end_on'])]) }}</span></a>
-            @endforeach
+            {{-- По един ред на група, с броя и връзка към справката (06.12.2026); група с 0 не се показва. --}}
+            @if ($home['follow']['expiring'] > 0)
+                <a class="home-row" href="/reports/expiring"><span>{{ __('home.follow.expiring') }}</span><span class="meta">{{ $home['follow']['expiring'] }}</span></a>
+            @endif
+            @if ($home['follow']['expired'] > 0)
+                <a class="home-row" href="/reports/expired"><span>{{ __('home.follow.expired') }}</span><span class="meta">{{ $home['follow']['expired'] }}</span></a>
+            @endif
             @if ($home['follow']['vacant'] > 0)
                 <a class="home-row" href="/reports/vacant"><span>{{ __('home.follow.vacant') }}</span><span class="meta">{{ $home['follow']['vacant'] }}</span></a>
             @endif
@@ -110,7 +111,7 @@
             @if ((float) $home['follow']['owners_unpaid'] > 0)
                 <a class="home-row" href="/reports/payouts"><span>{{ __('home.follow.owners_unpaid') }}</span><span class="meta">{{ Format::money($home['follow']['owners_unpaid']) }} €</span></a>
             @endif
-            @if ($home['follow']['expiring'] === [] && $home['follow']['expired'] === [] && $home['follow']['vacant'] === 0
+            @if ($home['follow']['expiring'] === 0 && $home['follow']['expired'] === 0 && $home['follow']['vacant'] === 0
                 && (float) $home['follow']['tenants_owe'] <= 0 && (float) $home['follow']['owners_unpaid'] <= 0)
                 <p class="muted">{{ __('home.follow.nothing') }}</p>
             @endif

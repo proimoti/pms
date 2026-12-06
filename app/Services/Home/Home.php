@@ -130,8 +130,9 @@ final class Home
     private function follow(CarbonImmutable $today, int $vacant): array
     {
         return [
-            'expiring' => $this->reports->expiring(30, $today),
-            'expired' => $this->reports->expired(null, $today),
+            // По един ред на група, с броя (06.12.2026); подробностите са в справките.
+            'expiring' => count($this->reports->expiring(30, $today)),
+            'expired' => count($this->reports->expired(null, $today)),
             'vacant' => $vacant,
         ];
     }
