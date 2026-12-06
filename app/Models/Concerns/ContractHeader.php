@@ -151,6 +151,22 @@ trait ContractHeader
     }
 
     /**
+     * Към коя дата е „текущият наем / комисиона“ в картата (05.12.2026): при
+     * действащ – днес; при предстоящ – от началото му; при прекратен,
+     * архивиран и „Без имот“ – няма (null, „—“).
+     */
+    public function termsDayOn($date = null): ?CarbonImmutable
+    {
+        $day = CarbonImmutable::parse($date ?? today())->startOfDay();
+
+        return match ($this->screenStateOn($day)[0]) {
+            'active', 'expired', 'terminating' => $day,
+            'upcoming' => $this->startsOn(),
+            default => null,
+        };
+    }
+
+    /**
      * Предстои: нито един имот още не е започнал, а има имоти с бъдещо начало
      * или (без нито един имот) датата на договора е в бъдещето.
      */

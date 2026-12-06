@@ -6,6 +6,7 @@ use App\Enums\CalculationMethod;
 use App\Enums\OwnerContractType;
 use App\Models\Concerns\ContractHeader;
 use App\Models\Scopes\RegistryVisibilityScope;
+use App\Services\Charges\Cents;
 use App\Services\ContractService;
 use App\Services\OwnerContractService;
 use Closure;
@@ -88,6 +89,30 @@ class OwnerContract extends Model
     public function commissionOn($date): ?string
     {
         return $this->versionsOn($this->commissions(), $date)->first()?->percent;
+    }
+
+    /**
+     * „Текущ наем / комисиона“ в картата (05.12.2026): при „Представител, %“
+     * процентът; при фиксиран и преотдаване сумата към собственика за всички
+     * имоти; при „Собствен“, прекратен, архивиран и „Без имот“ – null („—“).
+     * Предстоящ договор – към началото си.
+     *
+     * @return array{0: 'percent'|'amount', 1: string}|null
+     */
+    public function currentTerms($date = null): ?array
+    {
+        $day = $this->termsDayOn($date);
+
+        if ($day === null) {
+            return null;
+        }
+
+        return match ($this->type->calculation()) {
+            CalculationMethod::Percent => ($percent = $this->commissionOn($day)) === null ? null : ['percent', $percent],
+            CalculationMethod::Fixed => ($lines = $this->linesOn($day))->isEmpty() ? null
+                : ['amount', Cents::format($lines->sum(fn ($line) => Cents::from((string) ($line->fixed_amount ?? '0'))))],
+            CalculationMethod::Own => null,
+        };
     }
 
     public function payeeOn($date): ?OwnerContractPayee

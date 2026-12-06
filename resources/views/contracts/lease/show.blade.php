@@ -16,25 +16,32 @@
         ]) }}</div>
     @endif
 
-    <dl>
-        <dt>{{ __('contracts.screens.fields.state') }}</dt><dd><strong>{{ __('contracts.screens.states.'.$contract->stateOn()) }}</strong></dd>
-        {{-- Досие (23.11.2026): само „дължи по този договор“, подробно — на картата на наемателя. --}}
-        <dt>{{ __('dossiers.owes_on_contract') }}</dt>
-        <dd>
-            <strong>@include('dossiers.owes-amount', ['amount' => $owes])</strong>
-            @if ($contract->tenant) · <a href="/tenants/{{ $contract->tenant->id }}">{{ __('dossiers.owes_see_tenant') }}</a>@endif
-        </dd>
-        <dt>{{ __('contracts.screens.fields.tenant') }}</dt>
-        <dd>
-            @if ($contract->tenant)
-                <a href="/tenants/{{ $contract->tenant->id }}">№ {{ $contract->tenant->number }} {{ $contract->tenant->name }}</a>
-            @endif
-        </dd>
-        <dt>{{ __('contracts.screens.columns.signed_on') }}</dt><dd>{{ Format::date($contract->signed_on) }}</dd>
-        <dt>{{ __('contracts.screens.columns.end_on') }}</dt><dd>{{ Format::date($contract->end_on) }}</dd>
-        <dt>{{ __('contracts.screens.fields.terminated_on') }}</dt><dd>{{ Format::date($contract->terminated_on) }}</dd>
-        <dt>{{ __('contracts.screens.fields.note') }}</dt><dd style="white-space: pre-line;">{{ $contract->note ?? __('registry.none') }}</dd>
-    </dl>
+    {{-- Горният блок в две колони (05.12.2026): редове 1–4 вляво, 5–8 вдясно. --}}
+    @php([$state, $stateDate] = $contract->screenStateOn())
+    <div class="card-top">
+        <dl>
+            <dt>{{ __('contracts.screens.fields.state') }}</dt><dd><span class="badge cs-{{ $state }}">{{ __('contracts.screens.states.'.$state, ['date' => Format::date($stateDate)]) }}</span></dd>
+            {{-- Досие (23.11.2026): само „дължи по този договор“, подробно — на картата на наемателя. --}}
+            <dt>{{ __('dossiers.owes_on_contract') }}</dt>
+            <dd>
+                <strong>@include('dossiers.owes-amount', ['amount' => $owes])</strong>
+                @if ($contract->tenant) · <a href="/tenants/{{ $contract->tenant->id }}">{{ __('dossiers.owes_see_tenant') }}</a>@endif
+            </dd>
+            <dt>{{ __('contracts.screens.fields.tenant') }}</dt>
+            <dd>
+                @if ($contract->tenant)
+                    <a href="/tenants/{{ $contract->tenant->id }}">№ {{ $contract->tenant->number }} {{ $contract->tenant->name }}</a>
+                @endif
+            </dd>
+            <dt>{{ __('contracts.screens.fields.current_rent') }}</dt><dd>{{ Format::money($contract->currentRent()) }}</dd>
+        </dl>
+        <dl>
+            <dt>{{ __('contracts.screens.columns.signed_on') }}</dt><dd>{{ Format::date($contract->signed_on) }}</dd>
+            <dt>{{ __('contracts.screens.columns.end_on') }}</dt><dd>{{ Format::date($contract->end_on) }}</dd>
+            <dt>{{ __('contracts.screens.fields.terminated_on') }}</dt><dd>{{ Format::date($contract->terminated_on) }}</dd>
+            <dt>{{ __('contracts.screens.fields.note') }}</dt><dd style="white-space: pre-line;">{{ $contract->note ?? __('registry.none') }}</dd>
+        </dl>
+    </div>
 
     <h2>{{ __('contracts.screens.sections.lines') }}</h2>
     <div class="table-wrap">

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\ContractHeader;
 use App\Models\Scopes\RegistryVisibilityScope;
+use App\Services\Charges\Cents;
 use App\Services\ContractService;
 use App\Services\LeaseContractService;
 use Closure;
@@ -50,6 +51,18 @@ class LeaseContract extends Model
     }
 
     /** Обхват „само прикачените имоти“: вижда се, ако поне един имот в договора е прикачен. */
+    /**
+     * „Текущ наем“ в картата (05.12.2026): месечният наем за всички имоти.
+     * Предстоящ договор – от началото си; прекратен, архивиран и „Без имот“ – null („—“).
+     */
+    public function currentRent($date = null): ?string
+    {
+        $day = $this->termsDayOn($date);
+        $lines = $day === null ? collect() : $this->linesOn($day);
+
+        return $lines->isEmpty() ? null : Cents::format($lines->sum(fn ($line) => Cents::from((string) $line->rent)));
+    }
+
     protected static function assignedScopeRule(): string|Closure
     {
         return RegistryVisibilityScope::throughContracts('lease_contract_lines', 'lease_contract_id', 'id');

@@ -11,22 +11,31 @@
 @section('content')
     <h1>{{ $heading }}</h1>
 
-    <dl>
-        <dt>{{ __('contracts.screens.fields.state') }}</dt><dd><strong>{{ __('contracts.screens.states.'.$contract->stateOn()) }}</strong></dd>
-        <dt>{{ __('contracts.screens.fields.type') }}</dt><dd>{{ __('contracts.types.'.$contract->type->value) }}</dd>
-        <dt>{{ __('contracts.screens.fields.owner') }}</dt>
-        <dd>
-            @if ($contract->owner)
-                <a href="/owners/{{ $contract->owner->id }}">№ {{ $contract->owner->number }} {{ $contract->owner->name }}</a>
-            @else
-                {{ __('contracts.screens.own_company') }}
-            @endif
-        </dd>
-        <dt>{{ __('contracts.screens.columns.signed_on') }}</dt><dd>{{ Format::date($contract->signed_on) }}</dd>
-        <dt>{{ __('contracts.screens.columns.end_on') }}</dt><dd>{{ Format::date($contract->end_on) }}</dd>
-        <dt>{{ __('contracts.screens.fields.terminated_on') }}</dt><dd>{{ Format::date($contract->terminated_on) }}</dd>
-        <dt>{{ __('contracts.screens.fields.note') }}</dt><dd style="white-space: pre-line;">{{ $contract->note ?? __('registry.none') }}</dd>
-    </dl>
+    {{-- Горният блок в две колони (05.12.2026): редове 1–4 вляво, 5–8 вдясно. --}}
+    @php([$state, $stateDate] = $contract->screenStateOn())
+    @php($terms = $contract->currentTerms())
+    <div class="card-top">
+        <dl>
+            <dt>{{ __('contracts.screens.fields.state') }}</dt><dd><span class="badge cs-{{ $state }}">{{ __('contracts.screens.states.'.$state, ['date' => Format::date($stateDate)]) }}</span></dd>
+            <dt>{{ __('contracts.screens.fields.type') }}</dt><dd>{{ __('contracts.types.'.$contract->type->value) }}</dd>
+            <dt>{{ __('contracts.screens.fields.owner') }}</dt>
+            <dd>
+                @if ($contract->owner)
+                    <a href="/owners/{{ $contract->owner->id }}">№ {{ $contract->owner->number }} {{ $contract->owner->name }}</a>
+                @else
+                    {{ __('contracts.screens.own_company') }}
+                @endif
+            </dd>
+            <dt>{{ __('contracts.screens.fields.current_terms') }}</dt>
+            <dd>{{ match ($terms[0] ?? null) { 'percent' => Format::percent($terms[1]), 'amount' => Format::money($terms[1]), default => __('registry.none') } }}</dd>
+        </dl>
+        <dl>
+            <dt>{{ __('contracts.screens.columns.signed_on') }}</dt><dd>{{ Format::date($contract->signed_on) }}</dd>
+            <dt>{{ __('contracts.screens.columns.end_on') }}</dt><dd>{{ Format::date($contract->end_on) }}</dd>
+            <dt>{{ __('contracts.screens.fields.terminated_on') }}</dt><dd>{{ Format::date($contract->terminated_on) }}</dd>
+            <dt>{{ __('contracts.screens.fields.note') }}</dt><dd style="white-space: pre-line;">{{ $contract->note ?? __('registry.none') }}</dd>
+        </dl>
+    </div>
 
     <h2>{{ __('contracts.screens.sections.lines') }}</h2>
     <div class="table-wrap">
