@@ -103,6 +103,18 @@ class MenuGroupsTest extends ScreenTestCase
         $this->assertNotSame($new, session('menu_login'));
     }
 
+    public function test_the_group_arrow_is_a_real_arrow(): void
+    {
+        $this->actingAs($this->staff());
+        $html = $this->get('/dashboard')->getContent();
+
+        // Свита група ▸, разгъната ▾ — самите знаци, не код.
+        $this->assertStringContainsString('nav.side summary.group::after { content: "▸";', $html);
+        $this->assertStringContainsString('nav.side details[open] > summary.group::after { content: "▾"; }', $html);
+        // Никакви невидими управляващи знаци в страницата (те излизат като „□“).
+        $this->assertDoesNotMatchRegularExpression('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $html);
+    }
+
     private function block(string $menu, string $group): string
     {
         $start = strpos($menu, 'data-group="'.$group.'"');
