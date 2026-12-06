@@ -139,9 +139,9 @@
         </div>
     @endif
 
-    <form method="GET" action="/charges" class="toolbar">
+    <form method="GET" action="/charges" class="toolbar" data-live-search>
         <input type="hidden" name="month" value="{{ $key }}">
-        <input type="search" name="q" value="{{ $q }}" placeholder="{{ __('charges.screens.search') }}" aria-label="{{ __('charges.screens.search') }}">
+        <input type="search" name="q" value="{{ $q }}" placeholder="{{ __('charges.screens.search') }}" aria-label="{{ __('charges.screens.search') }}" data-live>
         <select name="filter" aria-label="{{ __('charges.screens.filter') }}">
             @foreach (__('charges.screens.filters') as $value => $label)
                 <option value="{{ $value }}" @selected($filter === $value)>{{ $label }}</option>

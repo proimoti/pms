@@ -325,6 +325,59 @@
             });
         });
 
+        // Търсене, докато се пише (05.12.2026): около 0,5 сек. след последния знак
+        // страницата се взима отново с новото търсене и всичко след формата се подменя;
+        // полето остава (не губи мястото на курсора). Enter си търси както досега.
+        const LIVE_DELAY = 500;
+        let liveTimer = null;
+        let liveSeq = 0;
+        function liveSearch(form) {
+            const url = form.action.split('?')[0] + '?' + new URLSearchParams(new FormData(form)).toString();
+            const seq = ++liveSeq;
+            fetch(url, { credentials: 'same-origin' })
+                .then(function (response) {
+                    return response.ok ? response.text() : Promise.reject(response.status);
+                })
+                .then(function (html) {
+                    if (seq !== liveSeq) {
+                        return; // вече се пише нещо по-ново
+                    }
+                    const doc = new DOMParser().parseFromString(html, 'text/html');
+                    const fresh = doc.querySelector('form[data-live-search]');
+                    if (!fresh) {
+                        window.location.href = url;
+                        return;
+                    }
+                    while (form.nextSibling) {
+                        form.nextSibling.remove();
+                    }
+                    while (fresh.nextSibling) {
+                        form.parentNode.appendChild(document.importNode(fresh.nextSibling, true));
+                        fresh.nextSibling.remove();
+                    }
+                    history.replaceState(null, '', url);
+                })
+                .catch(function () {
+                    if (seq === liveSeq) {
+                        form.submit();
+                    }
+                });
+        }
+        document.addEventListener('input', function (event) {
+            const field = event.target.closest('[data-live]');
+            if (!field || !field.form) {
+                return;
+            }
+            clearTimeout(liveTimer);
+            liveTimer = setTimeout(function () { liveSearch(field.form); }, LIVE_DELAY);
+        });
+        document.addEventListener('submit', function (event) {
+            if (event.target.matches('form[data-live-search]')) {
+                clearTimeout(liveTimer);
+                liveSeq++;
+            }
+        });
+
         // В малкия прозорец „Отказ“ го затваря.
         document.addEventListener('click', function (event) {
             if (event.target.closest('[data-popup-cancel]') && window.parent !== window) {

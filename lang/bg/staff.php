@@ -56,7 +56,7 @@ return [
     'rights' => 'Права',
     'properties' => 'Прикачени имоти',
     'properties_hint' => 'Важат, когато обхватът е „само прикачените имоти“.',
-    'properties_filter' => 'Търсене по номер или адрес',
+    'properties_filter' => 'Търсене: № имот, адрес',
     'properties_save' => 'Запази имотите',
     'properties_none' => 'Фирмата няма имоти.',
     'access_title' => 'Достъп',

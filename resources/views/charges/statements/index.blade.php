@@ -28,22 +28,22 @@
 
     {{-- Търсене (т. 2.11, 24.11.2026): номерата — точно съвпадение, наемателят — част от името. --}}
     @php($f = 'charges.statements.filters.')
-    <form method="GET" action="/statements" class="row" style="margin: 18px 0 14px; justify-content: flex-start; align-items: flex-end;">
+    <form method="GET" action="/statements" data-live-search class="row" style="margin: 18px 0 14px; justify-content: flex-start; align-items: flex-end;">
         <div>
             <label for="month">{{ __($f.'month') }}</label>
             <input id="month" type="text" name="month" value="{{ $filters['month'] }}" placeholder="{{ __($f.'month_hint') }}" style="min-width: 230px; max-width: 230px;">
         </div>
         <div>
             <label for="number">{{ __($f.'number') }}</label>
-            <input id="number" type="text" inputmode="numeric" name="number" value="{{ $filters['number'] }}" style="max-width: 140px;">
+            <input id="number" type="text" inputmode="numeric" name="number" value="{{ $filters['number'] }}" data-live style="max-width: 140px;">
         </div>
         <div>
             <label for="contract">{{ __($f.'contract') }}</label>
-            <input id="contract" type="text" inputmode="numeric" name="contract" value="{{ $filters['contract'] }}" style="max-width: 170px;">
+            <input id="contract" type="text" inputmode="numeric" name="contract" value="{{ $filters['contract'] }}" data-live style="max-width: 170px;">
         </div>
         <div>
             <label for="tenant">{{ __($f.'tenant') }}</label>
-            <input id="tenant" type="search" name="tenant" value="{{ $filters['tenant'] }}" style="max-width: 260px;">
+            <input id="tenant" type="search" name="tenant" value="{{ $filters['tenant'] }}" placeholder="{{ __($f.'tenant_hint') }}" data-live style="max-width: 260px;">
         </div>
         <button type="submit" class="secondary" style="margin-top: 0;">{{ __($f.'search') }}</button>
         <a href="/statements?month=">{{ __($f.'clear') }}</a>
