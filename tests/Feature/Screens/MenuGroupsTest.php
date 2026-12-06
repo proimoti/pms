@@ -109,7 +109,8 @@ class MenuGroupsTest extends ScreenTestCase
         $html = $this->get('/dashboard')->getContent();
 
         // Свита група ▸, разгъната ▾ — самите знаци, не код.
-        $this->assertStringContainsString('nav.side summary.group::after { content: "▸";', $html);
+        // Достатъчно голяма, за да се вижда (06.12.2026).
+        $this->assertStringContainsString('nav.side summary.group::after { content: "▸"; font-size: 20px;', $html);
         $this->assertStringContainsString('nav.side details[open] > summary.group::after { content: "▾"; }', $html);
         // Никакви невидими управляващи знаци в страницата (те излизат като „□“).
         $this->assertDoesNotMatchRegularExpression('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $html);

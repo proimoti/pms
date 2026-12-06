@@ -22,7 +22,7 @@
         nav.side .group { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--menu-group); padding: 10px 12px 3px; margin: 0; font-weight: 600; }
         nav.side summary.group { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; border-radius: 6px; user-select: none; }
         nav.side summary.group::-webkit-details-marker { display: none; }
-        nav.side summary.group::after { content: "▸"; font-size: 12px; }
+        nav.side summary.group::after { content: "▸"; font-size: 20px; line-height: 1; }
         nav.side details[open] > summary.group::after { content: "▾"; }
         nav.side summary.group:hover { color: #fff; }
         nav.side a.item { display: block; padding: 4px 12px; border-radius: 6px; color: var(--menu-text); text-decoration: none; }
