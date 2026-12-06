@@ -151,6 +151,13 @@
         details.accordion .acc-amount { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; text-align: right; min-width: 100px; }
         details.accordion .acc-body { background: var(--hover); padding: 4px 16px 14px 50px; }
         details.accordion .acc-body table { margin-top: 6px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+        /* Табове („Начисления“, 05.12.2026): секциите след генериране, с броя в скоби. */
+        .tab-bar { display: flex; flex-wrap: wrap; gap: 4px; margin: 18px 0 14px; border-bottom: 1px solid var(--line-strong); }
+        .tab-bar button { margin: 0 0 -1px; background: transparent; color: var(--muted); border: 1px solid transparent; border-bottom: 0; border-radius: var(--radius) var(--radius) 0 0; padding: 9px 16px; font-weight: 600; cursor: pointer; }
+        .tab-bar button:hover { color: var(--text); }
+        .tab-bar button[aria-selected="true"] { background: var(--card); color: var(--text); border-color: var(--line-strong); }
+        .tab-bar .tab-count { font-weight: 400; color: var(--muted); }
+        .tab-panel[hidden] { display: none; }
         .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 18px 0; }
         .metric { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }
         .metric .label { font-size: 15px; font-weight: 600; color: var(--text); }
@@ -280,11 +287,46 @@
             text.focus();
         });
 
-        // Връзка към ред от хармоника (#lease-12): редът се разгъва и се показва.
+        // Табове („Начисления“, 05.12.2026): клик сменя таба; връзка към ред в скрит таб
+        // отваря таба му; след търсене, докато се пише, остава избраният таб.
+        let chosenTab = null;
+        function showTab(key) {
+            const bar = document.querySelector('[data-tabs]');
+            if (!bar || !bar.querySelector('[data-tab="' + key + '"]')) {
+                return;
+            }
+            bar.querySelectorAll('[data-tab]').forEach(function (button) {
+                button.setAttribute('aria-selected', button.dataset.tab === key ? 'true' : 'false');
+            });
+            document.querySelectorAll('[data-tab-panel]').forEach(function (panel) {
+                panel.hidden = panel.dataset.tabPanel !== key;
+            });
+            chosenTab = key;
+        }
+        function applyTabs() {
+            const target = window.location.hash ? document.getElementById(window.location.hash.slice(1)) : null;
+            const panel = target ? target.closest('[data-tab-panel]') : null;
+            if (panel) {
+                showTab(panel.dataset.tabPanel);
+            } else if (chosenTab) {
+                showTab(chosenTab);
+            }
+        }
+        document.addEventListener('click', function (event) {
+            const tab = event.target.closest('[data-tabs] [data-tab]');
+            if (tab) {
+                showTab(tab.dataset.tab);
+            }
+        });
+
+        // Връзка към ред от хармоника (#lease-12): редът се разгъва и се показва (и табът му се отваря).
         function openTarget() {
+            applyTabs();
             const target = window.location.hash ? document.getElementById(window.location.hash.slice(1)) : null;
             if (target && target.tagName === 'DETAILS') {
                 target.open = true;
+                target.scrollIntoView({ block: 'start' });
+            } else if (target && target.closest('[data-tab-panel]')) {
                 target.scrollIntoView({ block: 'start' });
             }
         }
@@ -365,6 +407,7 @@
                         fresh.nextSibling.remove();
                     }
                     history.replaceState(null, '', url);
+                    applyTabs();
                 })
                 .catch(function () {
                     if (seq === liveSeq) {

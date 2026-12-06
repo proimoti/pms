@@ -150,7 +150,25 @@
         <button type="submit" class="secondary">{{ __('charges.screens.apply') }}</button>
     </form>
 
-    <h2>{{ __('charges.screens.to_tenants') }}</h2>
+    {{-- Стъпка 7 (05.12.2026): след генериране секциите са табове с броя в скоби; „За решение“ само ако има, и тогава е първи.
+         Предупрежденията и търсенето остават над табовете. Преди генериране екранът е като досега. --}}
+    @php($tabbed = $lock !== null || $stamp?->generated_at !== null)
+    @php($decisionCount = count($utilitiesForDecision) + $forDecision->count())
+    {{-- „За решение“, ако го има, е първи и се отваря по подразбиране; иначе „Към наемателите“ (06.12.2026). --}}
+    @php($tabs = ($decisionCount > 0 ? ['decision' => [__('charges.screens.tab_for_decision'), $decisionCount]] : []) + [
+        'tenants' => [__('charges.screens.to_tenants'), $tenantGroups->count()],
+        'owners' => [__('charges.screens.to_owners'), $ownerGroups->count()],
+        'free' => [__('charges.screens.free_properties'), $vacancies->count()],
+    ])
+    @if ($tabbed)
+        <div class="tab-bar" role="tablist" data-tabs>
+            @foreach ($tabs as $tabKey => [$tabLabel, $tabCount])
+                <button type="button" role="tab" data-tab="{{ $tabKey }}" aria-selected="{{ $loop->first ? 'true' : 'false' }}">{{ $tabLabel }} <span class="tab-count">({{ $tabCount }})</span></button>
+            @endforeach
+        </div>
+    @endif
+    <section class="tab-panel" data-tab-panel="tenants"{{ $tabbed && 'tenants' !== array_key_first($tabs) ? ' hidden' : '' }}>
+    @unless ($tabbed)<h2>{{ __('charges.screens.to_tenants') }}</h2>@endunless
     @if ($tenantGroups->isEmpty())
         <p class="muted">{{ __('charges.screens.none') }}</p>
     @else
@@ -181,8 +199,10 @@
             @endforeach
         </div>
     @endif
+    </section><!-- /tenants -->
 
-    <h2>{{ __('charges.screens.to_owners') }}</h2>
+    <section class="tab-panel" data-tab-panel="owners"{{ $tabbed && 'owners' !== array_key_first($tabs) ? ' hidden' : '' }}>
+    @unless ($tabbed)<h2>{{ __('charges.screens.to_owners') }}</h2>@endunless
     @if ($ownerGroups->isEmpty())
         <p class="muted">{{ __('charges.screens.none') }}</p>
     @else
@@ -210,7 +230,58 @@
             @endforeach
         </div>
     @endif
+    </section><!-- /owners -->
 
+    <section class="tab-panel" data-tab-panel="free"{{ $tabbed && 'free' !== array_key_first($tabs) ? ' hidden' : '' }}>
+    <div class="panel" id="free-properties">
+        <h2 style="margin-top: 0;">{{ __('charges.screens.free_properties') }}</h2>
+        <p class="muted">{{ __('charges.screens.free_hint') }}</p>
+        @if ($vacancies->isEmpty())
+            <p class="muted">{{ __('charges.screens.free_none') }}</p>
+        @else
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>{{ __('charges.fields.property') }}</th>
+                        <th>{{ __('charges.fields.owner_contract') }}</th>
+                        <th class="num">{{ __('charges.screens.free_days') }}</th>
+                        <th class="num">{{ __('charges.screens.free_owner') }}</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @foreach ($vacancies as $entry)
+                        <tr>
+                            <td><a href="/properties/{{ $entry['property']->id }}">№ {{ $entry['property']->number }}</a> {{ \App\Support\Address::format($entry['property']) }}</td>
+                            <td>
+                                <a href="/owner-contracts/{{ $entry['management']?->id }}"><strong>№ {{ $entry['management']?->number }}</strong></a>
+                                {{ $entry['management']?->owner?->name }}
+                                <div class="muted">{{ __('contracts.types.'.$entry['management']?->type->value) }}</div>
+                            </td>
+                            @php($item = $entry['item'])
+                            <td class="num">
+                                {{ $item->freeDays }}
+                                <div class="muted">
+                                    @if ($item->freeDays === $month->daysInMonth)
+                                        {{ __('charges.screens.free_whole') }}
+                                    @elseif ($item->lastDay === $month->daysInMonth - 1)
+                                        {{ __('charges.screens.free_from', ['date' => $month->addDays($item->firstDay)->format('d.m')]) }}
+                                    @else
+                                        {{ $month->addDays($item->firstDay)->format('d.m') }}–{{ $month->addDays($item->lastDay)->format('d.m') }}
+                                    @endif
+                                </div>
+                            </td>
+                            <td class="num">{{ $entry['item']->ownerAmount === null ? '' : Format::money($entry['item']->ownerAmount).' €' }}</td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </div>
+    </section><!-- /free -->
+
+    <section class="tab-panel" data-tab-panel="decision"{{ $tabbed && 'decision' !== array_key_first($tabs) ? ' hidden' : '' }}>
     @if ($utilitiesForDecision !== [])
         <div class="panel" id="utilities-for-decision">
             <h2 style="margin-top: 0;">{{ __('charges.screens.utilities_for_decision') }}</h2>
@@ -272,51 +343,5 @@
             </div>
         </div>
     @endif
-
-    <div class="panel" id="free-properties">
-        <h2 style="margin-top: 0;">{{ __('charges.screens.free_properties') }}</h2>
-        <p class="muted">{{ __('charges.screens.free_hint') }}</p>
-        @if ($vacancies->isEmpty())
-            <p class="muted">{{ __('charges.screens.free_none') }}</p>
-        @else
-            <div class="table-wrap">
-                <table>
-                    <thead>
-                    <tr>
-                        <th>{{ __('charges.fields.property') }}</th>
-                        <th>{{ __('charges.fields.owner_contract') }}</th>
-                        <th class="num">{{ __('charges.screens.free_days') }}</th>
-                        <th class="num">{{ __('charges.screens.free_owner') }}</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    @foreach ($vacancies as $entry)
-                        <tr>
-                            <td><a href="/properties/{{ $entry['property']->id }}">№ {{ $entry['property']->number }}</a> {{ \App\Support\Address::format($entry['property']) }}</td>
-                            <td>
-                                <a href="/owner-contracts/{{ $entry['management']?->id }}"><strong>№ {{ $entry['management']?->number }}</strong></a>
-                                {{ $entry['management']?->owner?->name }}
-                                <div class="muted">{{ __('contracts.types.'.$entry['management']?->type->value) }}</div>
-                            </td>
-                            @php($item = $entry['item'])
-                            <td class="num">
-                                {{ $item->freeDays }}
-                                <div class="muted">
-                                    @if ($item->freeDays === $month->daysInMonth)
-                                        {{ __('charges.screens.free_whole') }}
-                                    @elseif ($item->lastDay === $month->daysInMonth - 1)
-                                        {{ __('charges.screens.free_from', ['date' => $month->addDays($item->firstDay)->format('d.m')]) }}
-                                    @else
-                                        {{ $month->addDays($item->firstDay)->format('d.m') }}–{{ $month->addDays($item->lastDay)->format('d.m') }}
-                                    @endif
-                                </div>
-                            </td>
-                            <td class="num">{{ $entry['item']->ownerAmount === null ? '' : Format::money($entry['item']->ownerAmount).' €' }}</td>
-                        </tr>
-                    @endforeach
-                    </tbody>
-                </table>
-            </div>
-        @endif
-    </div>
+    </section><!-- /decision -->
 @endsection
