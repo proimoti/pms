@@ -117,6 +117,8 @@ class OwnerContractController extends RegistryController
         return view('contracts.owner.show', [
             'contract' => $contract,
             'annexNumbers' => $contract->annexes->pluck('number', 'id'),
+            'propertyGroups' => $this->propertyGroups($contract),
+            'annexTerms' => $this->annexTerms($contract),
             'ownerEntries' => app(\App\Services\Dossiers\Dossier::class)->ownerEntries($contract),
             // Изплащания (26.11.2026): начислено, изплатено, остава и списъкът.
             'payoutState' => app(\App\Services\Payments\OwnerAllocation::class)->forContract((int) $contract->company_id, $contract->id),
@@ -124,6 +126,61 @@ class OwnerContractController extends RegistryController
                 ->whereNull('reversal_of_id')->orderByDesc('paid_on')->orderByDesc('id')->get(),
             'canPay' => \App\Models\Concerns\WorksheetRules::canManage(auth()->user()),
         ]);
+    }
+
+    /**
+     * „Имоти“ в картата (05.12.2026): по един ред на имот. Текущият вариант е
+     * този, който действа днес, иначе първият бъдещ; имот без такъв е махнат
+     * и отива най-долу. Вътре – цялата история на имота.
+     *
+     * @return list<array{property: ?\App\Models\Property, current: ?\App\Models\OwnerContractLine, last: \App\Models\OwnerContractLine, versions: \Illuminate\Support\Collection}>
+     */
+    private function propertyGroups(OwnerContract $contract): array
+    {
+        $today = today();
+
+        return $contract->lines->groupBy('property_id')
+            ->map(function ($versions) use ($today) {
+                $versions = $versions->sortBy(fn ($line) => $line->valid_from->toDateString().'|'.str_pad((string) $line->id, 12, '0', STR_PAD_LEFT))->values();
+
+                return [
+                    'property' => $versions->first()->property,
+                    'current' => $versions->first(fn ($line) => $line->valid_from->lte($today) && ($line->valid_to === null || $line->valid_to->gt($today)))
+                        ?? $versions->first(fn ($line) => $line->valid_from->gt($today)),
+                    'last' => $versions->last(),
+                    'versions' => $versions,
+                ];
+            })
+            ->sortBy(fn ($group) => [$group['current'] === null ? 1 : 0, $group['property']?->number ?? PHP_INT_MAX])
+            ->values()->all();
+    }
+
+    /**
+     * Колоната „Сума / %“ в „Анекси“ (05.12.2026): при фиксиран и преотдаване
+     * сборът на сумите към собственика по анекса, при „Представител, %“
+     * процентът от анекса; иначе нищо („—“).
+     *
+     * @return array<int, array{0: 'percent'|'amount', 1: string}> id на анекса → стойност
+     */
+    private function annexTerms(OwnerContract $contract): array
+    {
+        $terms = [];
+        foreach ($contract->annexes as $annex) {
+            if ($contract->type->calculation() === \App\Enums\CalculationMethod::Percent) {
+                $percent = $contract->commissions->firstWhere('annex_id', $annex->id)?->percent;
+                if ($percent !== null) {
+                    $terms[$annex->id] = ['percent', (string) $percent];
+                }
+            } elseif ($contract->type->calculation() === \App\Enums\CalculationMethod::Fixed) {
+                $lines = $contract->lines->where('annex_id', $annex->id);
+                if ($lines->isNotEmpty()) {
+                    $terms[$annex->id] = ['amount', \App\Services\Charges\Cents::format(
+                        $lines->sum(fn ($line) => \App\Services\Charges\Cents::from((string) ($line->fixed_amount ?? '0'))))];
+                }
+            }
+        }
+
+        return $terms;
     }
 
     public function edit(OwnerContract $contract): View

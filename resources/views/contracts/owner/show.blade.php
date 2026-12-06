@@ -37,39 +37,55 @@
         </dl>
     </div>
 
+    {{-- По един ред на имот с текущите данни; при клик – историята (05.12.2026). Махнатите са най-долу, сиви. --}}
     <h2>{{ __('contracts.screens.sections.lines') }}</h2>
-    <div class="table-wrap">
-        <table>
-            <thead>
-            <tr>
-                <th>{{ __('contracts.screens.fields.property') }}</th>
-                <th>{{ __('contracts.screens.fields.from') }}</th>
-                <th>{{ __('contracts.screens.fields.to') }}</th>
-                @if ($contract->calculation === CalculationMethod::Fixed)
-                    <th class="num">{{ __('contracts.screens.fields.fixed_amount') }}</th>
-                @endif
-                <th>{{ __('contracts.screens.fields.basis') }}</th>
-            </tr>
-            </thead>
-            <tbody>
-            @foreach ($contract->lines as $line)
-                <tr>
-                    <td>№ {{ $line->property?->number }} {{ $line->property ? \App\Support\Address::format($line->property) : '' }}</td>
-                    <td>{{ Format::date($line->valid_from) }}</td>
-                    <td>
-                        {{ Format::date($line->valid_to) }}
-                        @if ($line->closed_by_annex_id)
-                            <span class="muted">({{ __('contracts.screens.removed_by', ['number' => $annexNumbers[$line->closed_by_annex_id] ?? '?']) }})</span>
-                        @endif
-                    </td>
-                    @if ($contract->calculation === CalculationMethod::Fixed)
-                        <td class="num">{{ Format::money($line->fixed_amount) }}</td>
+    @php($fixed = $contract->calculation === CalculationMethod::Fixed)
+    <div class="accordion-list" id="contract-properties">
+        @foreach ($propertyGroups as $group)
+            @php($current = $group['current'])
+            <x-accordion :state="$current ? 'ok' : 'off'" :anchor="'property-'.$group['property']?->id">
+                <x-slot:title>№ {{ $group['property']?->number }} {{ $group['property'] ? \App\Support\Address::format($group['property']) : '' }}</x-slot:title>
+                <x-slot:meta>
+                    @if ($current)
+                        {{ __('contracts.screens.from_date', ['date' => Format::date($current->valid_from)]) }} · {{ $basis($current->annex_id) }}
+                    @elseif ($group['last']->closed_by_annex_id)
+                        {{ __('contracts.screens.removed_on', ['date' => Format::date($group['last']->valid_to), 'basis' => $basis($group['last']->closed_by_annex_id)]) }}
+                    @else
+                        {{ __('contracts.screens.removed_on_date', ['date' => Format::date($group['last']->valid_to)]) }}
                     @endif
-                    <td>{{ $basis($line->annex_id) }}</td>
-                </tr>
-            @endforeach
-            </tbody>
-        </table>
+                </x-slot:meta>
+                <x-slot:amount>{{ $fixed && $current ? Format::money($current->fixed_amount) : '' }}</x-slot:amount>
+                <table>
+                    <thead>
+                    <tr>
+                        <th>{{ __('contracts.screens.fields.from') }}</th>
+                        <th>{{ __('contracts.screens.fields.to') }}</th>
+                        @if ($fixed)
+                            <th class="num">{{ __('contracts.screens.fields.fixed_amount') }}</th>
+                        @endif
+                        <th>{{ __('contracts.screens.fields.basis') }}</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    @foreach ($group['versions'] as $line)
+                        <tr>
+                            <td>{{ Format::date($line->valid_from) }}</td>
+                            <td>
+                                {{ Format::date($line->valid_to) }}
+                                @if ($line->closed_by_annex_id)
+                                    <span class="muted">({{ __('contracts.screens.removed_by', ['number' => $annexNumbers[$line->closed_by_annex_id] ?? '?']) }})</span>
+                                @endif
+                            </td>
+                            @if ($fixed)
+                                <td class="num">{{ Format::money($line->fixed_amount) }}</td>
+                            @endif
+                            <td>{{ $basis($line->annex_id) }}</td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            </x-accordion>
+        @endforeach
     </div>
 
     @if ($contract->calculation === CalculationMethod::Percent)
@@ -143,14 +159,17 @@
                 <tr>
                     <th>{{ __('contracts.screens.fields.number') }}</th>
                     <th>{{ __('contracts.screens.fields.annex_signed_on') }}</th>
+                    <th class="num">{{ __('contracts.screens.fields.annex_terms') }}</th>
                     <th>{{ __('contracts.screens.fields.note') }}</th>
                 </tr>
                 </thead>
                 <tbody>
                 @foreach ($contract->annexes as $annex)
+                    @php($annexTerm = $annexTerms[$annex->id] ?? null)
                     <tr>
                         <td>{{ __('contracts.screens.annex', ['number' => $annex->number]) }}</td>
                         <td>{{ Format::date($annex->signed_on) }}</td>
+                        <td class="num">{{ match ($annexTerm[0] ?? null) { 'percent' => Format::percent($annexTerm[1]), 'amount' => Format::money($annexTerm[1]), default => __('registry.none') } }}</td>
                         <td style="white-space: pre-line;">{{ $annex->note ?? __('registry.none') }}</td>
                     </tr>
                 @endforeach
