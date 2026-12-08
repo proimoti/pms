@@ -132,6 +132,7 @@ Route::middleware('auth')->group(function () {
         Route::get('utility-accounts/create', [UtilityAccountController::class, 'create'])->middleware($write)->name('utility-accounts.create');
         Route::post('utility-accounts', [UtilityAccountController::class, 'store'])->middleware($write)->name('utility-accounts.store');
         Route::get('utility-accounts/{account}', [UtilityAccountController::class, 'show'])->name('utility-accounts.show');
+        Route::get('utility-accounts/{account}/movements', [UtilityAccountController::class, 'movements'])->name('utility-accounts.movements');
         Route::get('utility-accounts/{account}/edit', [UtilityAccountController::class, 'edit'])->middleware($write)->name('utility-accounts.edit');
         Route::put('utility-accounts/{account}', [UtilityAccountController::class, 'update'])->middleware($write)->name('utility-accounts.update');
         Route::post('utility-accounts/{account}/archive', [UtilityAccountController::class, 'archive'])->middleware($write)->name('utility-accounts.archive');

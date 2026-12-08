@@ -9,6 +9,7 @@ use App\Models\UtilityAccount;
 use App\Models\Concerns\WorksheetRules;
 use App\Services\Utilities\UtilityAccountService;
 use App\Services\Utilities\UtilityImporter;
+use App\Services\Utilities\UtilityMovements;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -76,6 +77,14 @@ class UtilityAccountController extends RegistryController
         $account->load(['provider', 'fund', 'properties.property']);
 
         return view('registry.utility-accounts.show', ['account' => $account]);
+    }
+
+    /** „Движение по 407“: записите по имотите на абоната с текущо салдо (само четене). */
+    public function movements(UtilityAccount $account, UtilityMovements $movements): View
+    {
+        $account->load('provider');
+
+        return view('registry.utility-accounts.movements', ['account' => $account] + $movements->for($account));
     }
 
     public function edit(UtilityAccount $account): View
