@@ -48,6 +48,8 @@
                         <td>
                             @if ($bill->account->paid_from_fund)
                                 {{ __('utilities.import.from_fund', ['fund' => $bill->account->fund?->name]) }}
+                            @elseif ($bill->account->split_method === \App\Enums\UtilitySplitMethod::Amounts)
+                                {{ __('utilities.import.awaiting_split') }}
                             @endif
                             @foreach ($bill->parts as $propertyId => $amount)
                                 № {{ $properties[$propertyId] ?? $propertyId }}@if (count($bill->parts) > 1): {{ \App\Support\Format::money($amount) }}@endif{{ $loop->last ? '' : ',' }}

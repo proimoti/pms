@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Registry;
 
 use App\Models\Fund;
+use App\Models\PaidUtilityBill;
+use App\Services\Utilities\AmountSplits;
 use App\Models\Property;
 use App\Models\Provider;
 use App\Models\UtilityAccount;
@@ -76,7 +78,19 @@ class UtilityAccountController extends RegistryController
     {
         $account->load(['provider', 'fund', 'properties.property']);
 
-        return view('registry.utility-accounts.show', ['account' => $account]);
+        return view('registry.utility-accounts.show', [
+            'account' => $account,
+            'resplit' => app(AmountSplits::class)->candidates($account),
+            'canManage' => WorksheetRules::canManage(auth()->user()),
+        ]);
+    }
+
+    /** „Преразпредели по суми“ (08.12.2026): обратни записи на дяловете; сметката чака разбивка. */
+    public function resplit(PaidUtilityBill $bill, AmountSplits $splits): RedirectResponse
+    {
+        $splits->resplit($bill);
+
+        return redirect("/utility-accounts/{$bill->utility_account_id}")->with('status', __('utilities.resplit.done'));
     }
 
     /** „Движение по 407“: записите по имотите на абоната с текущо салдо (само четене). */
@@ -132,7 +146,7 @@ class UtilityAccountController extends RegistryController
     private function input(Request $request): array
     {
         return $request->only([
-            'provider_id', 'fund_id', 'paid_from_fund', 'number', 'kind', 'billing', 'fixed_amount',
+            'provider_id', 'fund_id', 'paid_from_fund', 'number', 'kind', 'billing', 'split_method', 'fixed_amount',
             'period_start_day', 'period_end_day', 'valid_from', 'valid_to', 'note',
         ]) + ['properties' => (array) $request->input('properties', [])];
     }

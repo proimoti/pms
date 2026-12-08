@@ -95,6 +95,17 @@
         <p class="muted">{{ __('utilities.hints.period') }}</p>
 
         <h2>{{ __('utilities.fields.properties') }} *</h2>
+        <div class="grid">
+            <div>
+                <label for="split_method">{{ __('utilities.fields.split_method') }}</label>
+                <select id="split_method" name="split_method">
+                    @foreach (\App\Enums\UtilitySplitMethod::cases() as $method)
+                        <option value="{{ $method->value }}" @selected(old('split_method', $account->split_method?->value ?? 'ratio') === $method->value)>{{ __('utilities.split_methods.'.$method->value) }}</option>
+                    @endforeach
+                </select>
+            </div>
+        </div>
+        <p class="muted">{{ __('utilities.hints.split_method') }}</p>
         <p class="muted">{{ __('utilities.hints.shares') }}</p>
         <div class="table-wrap">
             <table>

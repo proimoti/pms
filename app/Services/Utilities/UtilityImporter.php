@@ -5,6 +5,7 @@ namespace App\Services\Utilities;
 use App\Enums\ChargeType;
 use App\Enums\LedgerAccount;
 use App\Enums\LedgerKind;
+use App\Enums\UtilitySplitMethod;
 use App\Models\Concerns\WorksheetRules;
 use App\Models\ImportBatch;
 use App\Models\PaidUtilityBill;
@@ -33,6 +34,8 @@ use LogicException;
  * - сметка на абонат „плаща се от фонд“ (PROJECT.md, „Общ фонд“, 22–23.11.2026)
  *   не се дели: без части по имоти, един запис „разход от фонда“ (407 на
  *   фонда); не стига до наемателите и до „Неразпределени“;
+ * - сметка на абонат „по суми“ (08.12.2026) не се дели: без части, един запис
+ *   по 407 без имот за цялата сума; чака разбивка;
  * - двоен внос: номерът на превода (EasyPay) или системният код (ePay) се
  *   приема веднъж във фирмата (и в базата); вносът заключва фирмата;
  * - всичко неразпознато е „за решение“; приходите в ePay се пропускат тихо,
@@ -269,6 +272,9 @@ final class UtilityImporter
         if ($account->paid_from_fund) {
             return new PreviewBill($row, $account, [], []); // не се дели: разход от фонда
         }
+        if ($account->split_method === UtilitySplitMethod::Amounts) {
+            return new PreviewBill($row, $account, [], []); // не се дели: чака разбивка по суми
+        }
 
         [$parts, $shares] = self::split($row->amountCents, $account);
 
@@ -314,6 +320,15 @@ final class UtilityImporter
 
         if ($preview->account->paid_from_fund) {
             app(FundLedger::class)->expense($bill, $preview->account);
+
+            return $bill;
+        }
+
+        // Абонат „по суми“: цялата сума по 407 към сметката, без имот; чака разбивка.
+        if ($preview->account->split_method === UtilitySplitMethod::Amounts) {
+            Ledger::book($row->paidAt->startOfMonth()->startOfDay(), LedgerKind::UtilityPaid, [
+                'account' => LedgerAccount::Utility, 'type' => ChargeType::Utility, 'paid_utility_bill_id' => $bill->id,
+            ], $row->amountCents);
 
             return $bill;
         }

@@ -59,4 +59,10 @@ class PaidUtilityBill extends Model
     {
         return $this->parts()->count() > 1;
     }
+
+    /** Чака разбивка по суми: по 407 има салдо без имот (08.12.2026). */
+    public function isAwaitingSplit(): bool
+    {
+        return app(\App\Services\Utilities\AmountSplits::class)->isAwaiting($this);
+    }
 }

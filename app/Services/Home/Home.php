@@ -86,6 +86,7 @@ final class Home
         if (WorksheetRules::canManage(Auth::user())) {
             $rows[] = ['key' => 'import', 'count' => UtilityImportIssue::query()->where('status', UtilityImportIssue::OPEN)->count(), 'url' => '/utility-issues', 'tone' => 'warn'];
         }
+        $rows[] = ['key' => 'awaiting_split', 'count' => app(\App\Services\Utilities\AmountSplits::class)->awaiting()->count(), 'url' => '/utility-unallocated#awaiting-split', 'tone' => 'warn'];
         $rows[] = ['key' => 'unallocated', 'count' => count($this->unallocated->items()['decide']), 'url' => '/utility-unallocated', 'tone' => 'warn'];
         $rows[] = ['key' => 'contracts', 'count' => count($this->sheet->forDecision($key)), 'url' => '/charges?month='.$key.'#for-decision', 'tone' => 'warn'];
         $rows[] = ['key' => 'no_iban', 'count' => $this->withoutIban($month->endOfMonth()->startOfDay()), 'url' => '/reports/payouts?month='.$month->format('m.Y'), 'tone' => 'error'];

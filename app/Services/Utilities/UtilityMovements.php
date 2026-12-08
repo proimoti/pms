@@ -37,12 +37,12 @@ final class UtilityMovements
         return $item === null ? 0 : Cents::from($item['balance']);
     }
 
-    /** @return array{properties: list<array>, total: string} */
+    /** @return array{properties: list<array>, awaiting: string, total: string} */
     public function for(UtilityAccount $account): array
     {
         $companyId = CompanyScope::restrictedCompanyId() ?? throw new LogicException('Движението иска влязъл служител на фирма.');
         if ((int) $account->company_id !== $companyId) {
-            return ['properties' => [], 'total' => '0.00'];
+            return ['properties' => [], 'awaiting' => '0.00', 'total' => '0.00'];
         }
 
         $visible = Property::query()->pluck('id')->map(fn ($id) => (int) $id)->flip();
@@ -95,7 +95,13 @@ final class UtilityMovements
                 'balance' => Cents::format($balance), 'rows' => $propertyRows];
         }
 
-        return ['properties' => $properties, 'total' => Cents::format($total)];
+        // Абонат „по суми“ (08.12.2026): сумата по 407 без имот чака разбивка; влиза в общото.
+        $awaiting = Cents::from((string) (LedgerEntry::query()->withoutGlobalScopes()
+            ->where('company_id', $companyId)->where('account', LedgerAccount::Utility->value)
+            ->whereNull('fund_id')->whereNull('property_id')->whereIn('paid_utility_bill_id', $bills->keys())
+            ->sum('amount') ?: '0'));
+
+        return ['properties' => $properties, 'awaiting' => Cents::format($awaiting), 'total' => Cents::format($total + $awaiting)];
     }
 
     /** Ръчните операции без сметка: само страната, която е по 407 на този абонат и този имот. */
@@ -130,6 +136,7 @@ final class UtilityMovements
             LedgerKind::Issue => ['issue', $entry->entry_date],
             LedgerKind::Correction => ['correction', $entry->entry_date],
             LedgerKind::ManagerCost => [$amount < 0 ? 'manager' : 'manager_cancel', $entry->entry_date],
+            LedgerKind::UtilitySplit => [$amount > 0 ? 'split' : 'resplit', $entry->entry_date],
             LedgerKind::ManualOperation => [$operation?->reversal_of_id === null ? 'manual' : 'manual_reversal', $operation?->operated_on ?? $entry->entry_date],
             default => ['other', $entry->entry_date],
         };

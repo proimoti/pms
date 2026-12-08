@@ -2,6 +2,8 @@
 
 namespace App\Services\Utilities;
 
+use App\Enums\LedgerAccount;
+use App\Enums\LedgerKind;
 use App\Enums\UtilityBilling;
 use App\Models\PaidUtilityBill;
 use App\Models\Scopes\CompanyScope;
@@ -80,13 +82,23 @@ final class UtilityCalculator
             ->where('company_id', $companyId)->findOrFail($bill->utility_account_id);
         [$from, $to, $periodDays] = self::period($account, $bill->paid_at);
 
-        $parts = $bill->parts()->withoutGlobalScope(RegistryVisibilityScope::class)->orderBy('id')->get();
-        $occupancy = $this->occupancy($companyId, $parts->pluck('property_id')->map(fn ($id) => (int) $id)->all(), $from, $to->addDay());
+        // Сумата по имот е от книгата (08.12.2026): платената част плюс разбивката по суми
+        // (и минус преразпределянето). При обикновена сметка това е частта от вноса; сметка,
+        // която чака разбивка, или преразпределена няма суми по имоти и не се дели.
+        $amounts = DB::table('ledger_entries')->where('company_id', $companyId)->where('paid_utility_bill_id', $bill->id)
+            ->where('account', LedgerAccount::Utility->value)->whereNull('fund_id')->whereNotNull('property_id')
+            ->whereIn('kind', [LedgerKind::UtilityPaid->value, LedgerKind::UtilitySplit->value])
+            ->groupBy('property_id')->selectRaw('property_id, SUM(amount) as amount, MIN(id) as first_id')
+            ->orderBy('first_id')->get()
+            ->filter(fn ($row) => Cents::from((string) $row->amount) > 0);
+        $partIds = DB::table('paid_utility_bill_parts')->where('company_id', $companyId)->where('paid_utility_bill_id', $bill->id)
+            ->pluck('id', 'property_id');
+        $occupancy = $this->occupancy($companyId, $amounts->pluck('property_id')->map(fn ($id) => (int) $id)->all(), $from, $to->addDay());
 
         $splits = [];
-        foreach ($parts as $part) {
-            $splits[] = $this->splitPart((int) $part->id, (int) $part->property_id, Cents::from($part->amount),
-                $from, $to, $periodDays, $occupancy[(int) $part->property_id] ?? [], $month);
+        foreach ($amounts as $row) {
+            $splits[] = $this->splitPart((int) ($partIds[$row->property_id] ?? 0), (int) $row->property_id, Cents::from((string) $row->amount),
+                $from, $to, $periodDays, $occupancy[(int) $row->property_id] ?? [], $month);
         }
 
         return $splits;

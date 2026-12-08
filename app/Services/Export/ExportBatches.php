@@ -25,7 +25,9 @@ use Illuminate\Validation\ValidationException;
 final class ExportBatches
 {
     /** Видовете записи, които не влизат в пакетите. */
-    public const NOT_EXPORTED = ['payment', 'payment_reversal', 'payout', 'payout_reversal', 'opening', 'opening_reversal', 'deposit_refund'];
+    public const NOT_EXPORTED = ['payment', 'payment_reversal', 'payout', 'payout_reversal', 'opening', 'opening_reversal', 'deposit_refund',
+        // Разбивката по суми е в една аналитика 407 на общия абонат в Микроинвест (08.12.2026).
+        'utility_split'];
 
     public function __construct(private readonly ExportSettings $settings) {}
 

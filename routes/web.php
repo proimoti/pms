@@ -255,7 +255,8 @@ Route::middleware('auth')->group(function () {
 
         // Неразпределени битови сметки (PROJECT.md, част 5, 23.11.2026): вижда всеки служител, решава „управлява начисленията“.
         Route::get('utility-unallocated', [UnallocatedController::class, 'index'])->name('utility-unallocated.index');
-        Route::post('utility-unallocated/manager', [UnallocatedController::class, 'toManager'])->middleware($manage)->name('utility-unallocated.manager');
+        Route::post('utility-bills/{bill}/resplit', [UtilityAccountController::class, 'resplit'])->middleware($manage)->name('utility-bills.resplit');
+        Route::post('utility-unallocated/manager',[UnallocatedController::class, 'toManager'])->middleware($manage)->name('utility-unallocated.manager');
         Route::post('utility-unallocated/next-tenant', [UnallocatedController::class, 'toNextTenant'])->middleware($manage)->name('utility-unallocated.next-tenant');
         Route::post('utility-decisions/{decision}/cancel', [UnallocatedController::class, 'cancel'])->middleware($manage)->name('utility-decisions.cancel');
 

@@ -9,6 +9,7 @@ use App\Models\PaidUtilityBill;
 use App\Models\Property;
 use App\Models\Scopes\RegistryVisibilityScope;
 use App\Models\UtilityDecision;
+use App\Services\Utilities\AmountSplits;
 use App\Services\Utilities\UnallocatedUtilities;
 use App\Services\Utilities\UtilityDecisions;
 use Illuminate\Http\RedirectResponse;
@@ -39,6 +40,7 @@ class UnallocatedController extends Controller
             ->with(['bill', 'property', 'leaseContract.tenant', 'decidedBy'])->orderByDesc('id')->limit(100)->get();
 
         return view('utilities.unallocated.index', [
+            'awaiting' => app(AmountSplits::class)->awaitingRows(),
             'decide' => $items['decide'],
             'waiting' => $items['waiting'],
             'decisions' => $decisions,

@@ -11,6 +11,7 @@ enum LedgerKind: string
     case UtilityPaid = 'utility_paid'; // внесена платена битова сметка (407 на имота)
     case FundIncome = 'fund_income';   // приход във фонда: фиксирана такса (407 на фонда, −)
     case FundExpense = 'fund_expense'; // разход от фонда: сметка, платена от фонда (407 на фонда, +)
+    case UtilitySplit = 'utility_split'; // разбивка по суми: 407 без имот ↔ 407 на имотите (и обратно при преразпределяне), 08.12.2026
     case ManagerCost = 'manager_cost'; // за сметка на управителя: остатък на сметка (407 на имота, −; + при отмяна)
     case Payment = 'payment';                 // плащане от наемател (418 −), 26.11.2026
     case PaymentReversal = 'payment_reversal'; // сторно на плащане (418 +)

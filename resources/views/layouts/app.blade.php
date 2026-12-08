@@ -97,6 +97,7 @@
         a { color: var(--accent); }
         .muted { color: var(--muted); font-size: .9rem; }
         .errors { color: var(--error); background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 10px 12px; margin-bottom: 12px; }
+        tr.row-error td { color: var(--error); background: #fef2f2; }
         .status { color: var(--ok); background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 6px; padding: 10px 12px; margin-bottom: 12px; }
         .warning { color: var(--warn); background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 10px 12px; margin-bottom: 12px; }
         .row { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }

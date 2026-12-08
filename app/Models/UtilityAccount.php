@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\UtilityBilling;
 use App\Enums\UtilityKind;
+use App\Enums\UtilitySplitMethod;
 use App\Models\Concerns\RegistryRecord;
 use App\Models\Scopes\RegistryVisibilityScope;
 use Closure;
@@ -26,10 +27,12 @@ class UtilityAccount extends Model
 {
     use RegistryRecord;
 
+    protected $attributes = ['split_method' => 'ratio'];
+
     protected $table = 'utility_accounts';
 
     protected $fillable = [
-        'provider_id', 'fund_id', 'number', 'kind', 'billing', 'paid_from_fund', 'fixed_amount',
+        'provider_id', 'fund_id', 'number', 'kind', 'billing', 'split_method', 'paid_from_fund', 'fixed_amount',
         'period_start_day', 'period_end_day', 'valid_from', 'valid_to', 'note',
     ];
 
@@ -38,6 +41,7 @@ class UtilityAccount extends Model
         return [
             'kind' => UtilityKind::class,
             'billing' => UtilityBilling::class,
+            'split_method' => UtilitySplitMethod::class,
             'paid_from_fund' => 'boolean',
             'fixed_amount' => 'decimal:2',
             'period_start_day' => 'integer',

@@ -21,6 +21,39 @@
     <h1>{{ __('registry.sections.utility-unallocated') }}</h1>
     <p class="muted">{{ __('utilities.unallocated.intro') }}</p>
 
+    {{-- Всяка сума по 407 без имот (08.12.2026), най-горе; при абонат, който не е „по суми“, редът е грешка (09.12.2026). --}}
+    <h2 id="awaiting-split">{{ __('utilities.unallocated.awaiting') }}</h2>
+    <p class="muted">{{ __('utilities.unallocated.awaiting_intro') }}</p>
+    @if ($awaiting === [])
+        <p class="muted">{{ __('utilities.unallocated.none_awaiting') }}</p>
+    @else
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>{{ __('utilities.unallocated.fields.paid_at') }}</th>
+                    <th>{{ __('utilities.unallocated.fields.bill') }}</th>
+                    <th>{{ __('utilities.movements.basis') }}</th>
+                    <th class="num">{{ __('utilities.unallocated.fields.awaiting_amount') }}</th>
+                    <th></th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach ($awaiting as $row)
+                    @php($bill = $row['bill'])
+                    <tr{!! $row['wrong'] ? ' class="row-error"' : '' !!}>
+                        <td>{{ Format::date($bill->paid_at) }}</td>
+                        <td><a href="/utility-accounts/{{ $bill->utility_account_id }}">{{ __('utilities.kinds.'.$bill->account?->kind?->value) }} · {{ $bill->account?->provider?->name }} · № {{ $bill->account?->number }}</a></td>
+                        <td>{{ __('utilities.movements.transfer', ['reference' => $bill->reference]) }}</td>
+                        <td class="num">{{ Format::money($row['amount']) }}</td>
+                        <td>@if ($row['wrong'])<strong>{{ __('utilities.unallocated.wrong_method') }}</strong>@endif</td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+        </div>
+    @endif
+
     <h2>{{ __('utilities.unallocated.decide') }}</h2>
     @if ($decide === [])
         <p class="muted">{{ __('utilities.unallocated.empty') }}</p>

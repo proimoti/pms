@@ -4,6 +4,7 @@ namespace App\Services\Utilities;
 
 use App\Enums\UtilityBilling;
 use App\Enums\UtilityKind;
+use App\Enums\UtilitySplitMethod;
 use App\Models\Fund;
 use App\Models\Property;
 use App\Models\Provider;
@@ -35,6 +36,10 @@ use Illuminate\Validation\ValidationException;
  *   реален е без фонд. Фондът е активен и на фирмата; имотите на абоната са
  *   сред имотите на фонда. След първата внесена сметка „плаща се от фонд“ и
  *   фондът на реалния абонат се заключват.
+ * - начин на разпределение (решено 08.12.2026): „по съотношение“ (по
+ *   подразбиране) или „по суми“ — само за реален абонат, не „от фонд“, с поне
+ *   два имота; имотите са без проценти; смяната важи за внесените след нея и
+ *   не може, докато има сметка, която чака разбивка.
  */
 final class UtilityAccountService
 {
@@ -52,7 +57,11 @@ final class UtilityAccountService
     {
         $errors = new MessageBag;
         $values = $this->values($account, $data, $errors);
-        $lines = $this->lines($data['properties'] ?? [], $errors, $values['paid_from_fund']);
+        $byAmounts = $values['split_method'] === UtilitySplitMethod::Amounts;
+        $lines = $this->lines($data['properties'] ?? [], $errors, $values['paid_from_fund'] || $byAmounts);
+        if ($byAmounts && $lines !== [] && count($lines) < 2) {
+            $errors->add('split_method', __('utilities.errors.split_method_properties'));
+        }
         $this->linesInFund($values['fund_id'], $lines, $errors);
 
         if ($errors->isNotEmpty()) {
@@ -150,6 +159,16 @@ final class UtilityAccountService
             }
         }
 
+        // Начин на разпределение: „по суми“ само за реален абонат, който не е „от фонд“.
+        $method = $this->blank($data['split_method'] ?? null) ? UtilitySplitMethod::Ratio : UtilitySplitMethod::tryFrom((string) $data['split_method']);
+        if ($method === null) {
+            $errors->add('split_method', __('utilities.errors.split_method'));
+        } elseif ($method === UtilitySplitMethod::Amounts && ($billing !== UtilityBilling::Actual || $fromFund)) {
+            $errors->add('split_method', __('utilities.errors.split_method_actual'));
+        } elseif ($account->exists && $method !== $account->split_method && app(AmountSplits::class)->hasAwaiting($account)) {
+            $errors->add('split_method', __('utilities.errors.split_method_locked'));
+        }
+
         // Фиксирана сума
         $amount = null;
         if ($fixed) {
@@ -186,6 +205,7 @@ final class UtilityAccountService
             'number' => $number,
             'kind' => $kind,
             'billing' => $billing,
+            'split_method' => $method ?? UtilitySplitMethod::Ratio,
             'fixed_amount' => $amount,
             'period_start_day' => is_int($start) ? $start : 1,
             'period_end_day' => is_int($end) ? $end : null,

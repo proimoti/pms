@@ -35,6 +35,8 @@
                         <td>
                             @if ($bill->account?->paid_from_fund)
                                 {{ __('utilities.import.from_fund', ['fund' => $bill->account->fund?->name]) }}
+                            @elseif ($bill->account?->split_method === \App\Enums\UtilitySplitMethod::Amounts)
+                                {{ __('utilities.import.awaiting_split') }}
                             @endif
                             @foreach ($bill->parts as $part)
                                 № {{ $part->property?->number }}@if ($bill->parts->count() > 1): {{ \App\Support\Format::money($part->amount) }}@endif{{ $loop->last ? '' : ',' }}

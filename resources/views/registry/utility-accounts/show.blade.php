@@ -22,6 +22,9 @@
                 @if ($account->paid_from_fund) · {{ __('utilities.fields.paid_from_fund') }} @endif
             </dd>
         @endif
+        @unless ($account->isFixed() || $account->paid_from_fund)
+            <dt>{{ __('utilities.fields.split_method') }}</dt><dd>{{ __('utilities.split_methods.'.$account->split_method->value) }}</dd>
+        @endunless
         @unless ($account->isFixed())
             <dt>{{ __('utilities.fields.period') }}</dt>
             <dd>
@@ -34,13 +37,15 @@
         <dt>{{ __('utilities.fields.note') }}</dt><dd style="white-space: pre-line;">{{ $account->note ?? __('registry.none') }}</dd>
     </dl>
 
+    {{-- „По суми“ и „плаща се от фонд“: без проценти. --}}
+    @php($withShares = ! $account->paid_from_fund && $account->split_method !== \App\Enums\UtilitySplitMethod::Amounts)
     <h2>{{ __('utilities.fields.properties') }}</h2>
     <div class="table-wrap">
         <table>
             <thead>
             <tr>
                 <th>{{ __('utilities.fields.property') }}</th>
-                @unless ($account->paid_from_fund)<th class="num">{{ __('utilities.fields.share') }}</th>@endunless
+                @if ($withShares)<th class="num">{{ __('utilities.fields.share') }}</th>@endif
             </tr>
             </thead>
             <tbody>
@@ -51,14 +56,52 @@
                             <a href="/properties/{{ $line->property_id }}">№ {{ $line->property->number }}</a> {{ \App\Support\Address::format($line->property) }}
                         @endif
                     </td>
-                    @unless ($account->paid_from_fund)<td class="num">{{ \App\Support\Format::percent($line->share) }}</td>@endunless
+                    @if ($withShares)<td class="num">{{ \App\Support\Format::percent($line->share) }}</td>@endif
                 </tr>
             @endforeach
             </tbody>
         </table>
     </div>
-    @if ($account->properties->count() > 1 && ! $account->paid_from_fund)
+    @if ($account->properties->count() > 1 && $withShares)
         <p class="muted">{{ __('utilities.hints.remainder', ['number' => $account->properties->last()->property?->number]) }}</p>
+    @endif
+
+    {{-- „Преразпредели по суми“ (08.12.2026): сметките, разделени по проценти преди смяната. --}}
+    @if ($resplit !== [])
+        <h2>{{ __('utilities.resplit.title') }}</h2>
+        <p class="muted">{{ __('utilities.resplit.intro') }}</p>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>{{ __('utilities.unallocated.fields.paid_at') }}</th>
+                    <th>{{ __('utilities.movements.basis') }}</th>
+                    <th class="num">{{ __('utilities.unallocated.fields.paid') }}</th>
+                    <th></th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach ($resplit as $item)
+                    <tr>
+                        <td>{{ \App\Support\Format::date($item['bill']->paid_at) }}</td>
+                        <td>{{ __('utilities.movements.transfer', ['reference' => $item['bill']->reference]) }}</td>
+                        <td class="num">{{ \App\Support\Format::money((string) $item['bill']->amount) }}</td>
+                        <td>
+                            @if ($item['blocker'] !== null)
+                                <span class="muted">{{ $item['blocker'] }}</span>
+                            @elseif ($canManage)
+                                <form method="POST" action="/utility-bills/{{ $item['bill']->id }}/resplit" style="margin: 0;">
+                                    @csrf
+                                    <button type="submit" class="secondary" style="margin-top: 0;">{{ __('utilities.resplit.button') }}</button>
+                                </form>
+                            @endif
+                        </td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+        </div>
+        @error('bill')<p class="error">{{ $message }}</p>@enderror
     @endif
 
     <div class="actions" style="margin-top: 18px;">
