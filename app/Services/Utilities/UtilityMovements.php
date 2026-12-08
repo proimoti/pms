@@ -29,6 +29,14 @@ use LogicException;
  */
 final class UtilityMovements
 {
+    /** Салдото по 407 на абоната за един имот, в центове (0, ако имотът не е негов). Също в прегледа на ръчната операция. */
+    public function balanceOf(UtilityAccount $account, int $propertyId): int
+    {
+        $item = collect($this->for($account)['properties'])->firstWhere('property_id', $propertyId);
+
+        return $item === null ? 0 : Cents::from($item['balance']);
+    }
+
     /** @return array{properties: list<array>, total: string} */
     public function for(UtilityAccount $account): array
     {

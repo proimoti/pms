@@ -120,7 +120,7 @@
                 @foreach ($preview as $row)
                     <tr>
                         <td>{{ __($m.$row['side']) }}</td>
-                        <td>{{ $row['account']->label() }}</td>
+                        <td>{{ $row['account']->label() }}@if ($row['scope'] ?? null)<div class="muted">{{ $row['scope'] }}</div>@endif</td>
                         <td class="num">{{ Format::money(Cents::format($row['before'])) }}</td>
                         <td class="num">{{ Format::money(Cents::format($row['after'])) }}</td>
                     </tr>

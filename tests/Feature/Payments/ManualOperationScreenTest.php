@@ -20,8 +20,10 @@ use App\Services\LeaseContractService;
 use App\Services\OwnerContractService;
 use App\Services\Payments\ManualOperationService;
 use App\Services\Utilities\UtilityAccountService;
+use App\Services\Utilities\UtilityImporter;
 use Carbon\CarbonImmutable;
 use Tests\Feature\Screens\ScreenTestCase;
+use Tests\Support\UtilityFiles;
 
 /**
  * Ръчна операция (PROJECT.md, т. 8, 05.12.2026), стъпка 3: екранът и бутоните.
@@ -41,6 +43,8 @@ use Tests\Feature\Screens\ScreenTestCase;
  */
 class ManualOperationScreenTest extends ScreenTestCase
 {
+    use UtilityFiles;
+
     private User $admin;
 
     private Property $first;
@@ -174,6 +178,36 @@ class ManualOperationScreenTest extends ScreenTestCase
         $page->assertDontSee('570,00');
         $this->assertSame($operations, ManualOperation::query()->count());
         $this->assertSame($entries, LedgerEntry::query()->count());
+    }
+
+    /**
+     * 407 (решено 08.12.2026): „Салдо преди“ е за избрания абонат и имот, както в
+     * „Движение по 407“, а не за всички абонати на имота; надписът го казва.
+     */
+    public function test_preview_of_407_shows_the_balance_of_the_chosen_account_and_property(): void
+    {
+        // Друг абонат (вода, общ за № 801 и № 802 по 50%) с неначислена сметка 14,74: по 7,37 на имот.
+        $waterProvider = Provider::query()->create(['name' => 'Вода Измислена', 'easypay_name' => 'IZM VODA']);
+        $water = app(UtilityAccountService::class)->create(['provider_id' => $waterProvider->id, 'number' => '0099999', 'kind' => 'water',
+            'billing' => 'actual', 'valid_from' => '2026-12-01',
+            'properties' => [['property_id' => $this->first->id, 'share' => '50'], ['property_id' => $this->second->id, 'share' => '50']]]);
+        app(UtilityImporter::class)->import($this->easypayFile([
+            ['ref' => 990001, 'date' => '2027-01-05 10:00:00', 'number' => 99999, 'provider' => 'IZM VODA', 'amount' => 14.74],
+        ]), 'f.xlsx');
+        $form = fn (UtilityAccount $account) => $this->form([
+            'amount' => '5,00', 'debit' => ['account' => '407', 'utility_account_id' => $account->id, 'property_id' => $this->second->id],
+            'credit' => ['account' => 'income', 'lease_contract_id' => null, 'property_id' => null],
+        ]);
+        $before = fn (UtilityAccount $account) => app(ManualOperationService::class)
+            ->balances(app(ManualOperationService::class)->validate($form($account)))[0]['before'];
+
+        $this->assertSame(0, $before($this->meter));
+        $this->assertSame(737, $before($water), 'само частта на № 802, не цялата сметка');
+
+        $this->post('/manual-operations', $form($this->meter) + ['preview' => '1'])->assertOk()
+            ->assertSee('абонат № 0088888, имот № 802')->assertSee('5,00')->assertDontSee('7,37')->assertDontSee('12,37');
+        $this->post('/manual-operations', $form($water) + ['preview' => '1'])->assertOk()
+            ->assertSee('абонат № 0099999, имот № 802')->assertSee('7,37')->assertSee('12,37')->assertDontSee('19,74');
     }
 
     public function test_preview_with_errors_returns_to_the_form_and_saves_nothing(): void

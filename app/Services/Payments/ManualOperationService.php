@@ -16,6 +16,7 @@ use App\Models\Scopes\RegistryVisibilityScope;
 use App\Models\UtilityAccount;
 use App\Services\Charges\Cents;
 use App\Services\Charges\Ledger;
+use App\Services\Utilities\UtilityMovements;
 use App\Support\BgDate;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -340,7 +341,7 @@ final class ManualOperationService
      * разход не са в книгата. Нищо не записва.
      *
      * @param  array{cents: int, sides: array<string, array{account: ManualAccount, values: array<string, ?int>}>}  $valid  от validate()
-     * @return list<array{side: string, account: ManualAccount, before: int, after: int}>
+     * @return list<array{side: string, account: ManualAccount, scope: ?string, before: int, after: int}>
      */
     public function balances(array $valid): array
     {
@@ -358,8 +359,22 @@ final class ManualOperationService
                 default => $query->where('property_id', $values['property_id'])->whereNull('fund_id'),
             };
             $before = Cents::from((string) ($query->sum('amount') ?: '0'));
+            $scope = null;
+            // 407 (08.12.2026): салдото на избрания абонат и имот, както в „Движение по 407“;
+            // без абонат — на целия имот, с надпис.
+            if ($account === ManualAccount::Utility) {
+                $meter = $values['utility_account_id'] === null ? null
+                    : UtilityAccount::query()->withoutGlobalScope(RegistryVisibilityScope::class)->find($values['utility_account_id']);
+                $property = DB::table('properties')->where('company_id', $this->companyId())->where('id', $values['property_id'])->value('number');
+                if ($meter !== null) {
+                    $before = app(UtilityMovements::class)->balanceOf($meter, (int) $values['property_id']);
+                    $scope = __('manual.screen.scope_meter', ['meter' => $meter->number, 'property' => $property]);
+                } else {
+                    $scope = __('manual.screen.scope_property', ['property' => $property]);
+                }
+            }
             $change = $account->debitSign() * ($side === 'debit' ? 1 : -1) * $valid['cents'];
-            $rows[] = ['side' => $side, 'account' => $account, 'before' => $before, 'after' => $before + $change];
+            $rows[] = ['side' => $side, 'account' => $account, 'scope' => $scope, 'before' => $before, 'after' => $before + $change];
         }
 
         return $rows;
