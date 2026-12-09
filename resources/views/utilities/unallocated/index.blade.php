@@ -46,7 +46,7 @@
                         <td><a href="/utility-accounts/{{ $bill->utility_account_id }}">{{ __('utilities.kinds.'.$bill->account?->kind?->value) }} · {{ $bill->account?->provider?->name }} · № {{ $bill->account?->number }}</a></td>
                         <td>{{ __('utilities.movements.transfer', ['reference' => $bill->reference]) }}</td>
                         <td class="num">{{ Format::money($row['amount']) }}</td>
-                        <td>@if ($row['wrong'])<strong>{{ __('utilities.unallocated.wrong_method') }}</strong>@endif</td>
+                        <td>@if ($row['wrong'])<strong>{{ __('utilities.unallocated.wrong_method') }}</strong>@elseif ($canManage)<a class="button secondary" style="margin-top: 0;" href="/utility-bills/{{ $bill->id }}/split">{{ __('utilities.split.button') }}</a>@endif</td>
                     </tr>
                 @endforeach
                 </tbody>

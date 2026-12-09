@@ -66,7 +66,7 @@
         <p class="muted">{{ __('utilities.hints.remainder', ['number' => $account->properties->last()->property?->number]) }}</p>
     @endif
 
-    {{-- „Преразпредели по суми“ (08.12.2026): сметките, разделени по проценти преди смяната. --}}
+    {{-- Разделените сметки (08.12.2026): по проценти преди смяната („Преразпредели по суми“) или със суми („Отмени разбивката“). --}}
     @if ($resplit !== [])
         <h2>{{ __('utilities.resplit.title') }}</h2>
         <p class="muted">{{ __('utilities.resplit.intro') }}</p>
@@ -90,9 +90,10 @@
                             @if ($item['blocker'] !== null)
                                 <span class="muted">{{ $item['blocker'] }}</span>
                             @elseif ($canManage)
-                                <form method="POST" action="/utility-bills/{{ $item['bill']->id }}/resplit" style="margin: 0;">
+                                @php($cancel = $item['kind'] === 'cancel')
+                                <form method="POST" action="/utility-bills/{{ $item['bill']->id }}/{{ $cancel ? 'cancel-split' : 'resplit' }}" style="margin: 0;">
                                     @csrf
-                                    <button type="submit" class="secondary" style="margin-top: 0;">{{ __('utilities.resplit.button') }}</button>
+                                    <button type="submit" class="secondary" style="margin-top: 0;">{{ $cancel ? __('utilities.split.cancel_button') : __('utilities.resplit.button') }}</button>
                                 </form>
                             @endif
                         </td>

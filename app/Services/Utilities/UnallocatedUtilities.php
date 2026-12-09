@@ -49,9 +49,10 @@ final class UnallocatedUtilities
             ->where('company_id', $companyId)->where('account', LedgerAccount::Utility->value)
             ->whereNull('fund_id')->whereNotNull('property_id')->whereNotNull('paid_utility_bill_id')
             ->groupBy('paid_utility_bill_id', 'property_id')
-            ->selectRaw('paid_utility_bill_id, property_id, SUM(amount) as balance, SUM(CASE WHEN kind = ? THEN amount ELSE 0 END) as paid,
+            // „Платено“ по имота: частта от вноса плюс разбивката по суми (08.12.2026).
+            ->selectRaw('paid_utility_bill_id, property_id, SUM(amount) as balance, SUM(CASE WHEN kind IN (?, ?) THEN amount ELSE 0 END) as paid,
                 SUM(CASE WHEN kind = ? THEN amount ELSE 0 END) as manager, SUM(CASE WHEN kind = ? THEN amount ELSE 0 END) as manual',
-                [LedgerKind::UtilityPaid->value, LedgerKind::ManagerCost->value, LedgerKind::ManualOperation->value])
+                [LedgerKind::UtilityPaid->value, LedgerKind::UtilitySplit->value, LedgerKind::ManagerCost->value, LedgerKind::ManualOperation->value])
             ->havingRaw('SUM(amount) <> 0')
             ->orderBy('paid_utility_bill_id')->orderBy('property_id')
             ->get();

@@ -256,6 +256,10 @@ Route::middleware('auth')->group(function () {
         // Неразпределени битови сметки (PROJECT.md, част 5, 23.11.2026): вижда всеки служител, решава „управлява начисленията“.
         Route::get('utility-unallocated', [UnallocatedController::class, 'index'])->name('utility-unallocated.index');
         Route::post('utility-bills/{bill}/resplit', [UtilityAccountController::class, 'resplit'])->middleware($manage)->name('utility-bills.resplit');
+        Route::get('utility-bills/{bill}/split', [\App\Http\Controllers\Utilities\AmountSplitController::class, 'show'])->middleware($manage)->name('utility-bills.split');
+        Route::post('utility-bills/{bill}/split', [\App\Http\Controllers\Utilities\AmountSplitController::class, 'store'])->middleware($manage)->name('utility-bills.split.store');
+        Route::post('utility-bills/{bill}/split/excel', [\App\Http\Controllers\Utilities\AmountSplitController::class, 'excel'])->middleware($manage)->name('utility-bills.split.excel');
+        Route::post('utility-bills/{bill}/cancel-split', [\App\Http\Controllers\Utilities\AmountSplitController::class, 'cancel'])->middleware($manage)->name('utility-bills.cancel-split');
         Route::post('utility-unallocated/manager',[UnallocatedController::class, 'toManager'])->middleware($manage)->name('utility-unallocated.manager');
         Route::post('utility-unallocated/next-tenant', [UnallocatedController::class, 'toNextTenant'])->middleware($manage)->name('utility-unallocated.next-tenant');
         Route::post('utility-decisions/{decision}/cancel', [UnallocatedController::class, 'cancel'])->middleware($manage)->name('utility-decisions.cancel');

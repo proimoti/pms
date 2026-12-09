@@ -10,11 +10,15 @@ use App\Models\AuditLog;
 use App\Models\ChargeDraft;
 use App\Models\Concerns\WorksheetRules;
 use App\Models\PaidUtilityBill;
+use App\Models\Property;
+use App\Models\Provider;
 use App\Models\Scopes\CompanyScope;
 use App\Models\Scopes\RegistryVisibilityScope;
 use App\Models\UtilityAccount;
 use App\Services\Charges\Cents;
 use App\Services\Charges\Ledger;
+use App\Support\Format;
+use App\Support\Xlsx\XlsxReader;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -34,6 +38,9 @@ use LogicException;
  *   старите части остават като история; редовете ѝ в неиздадена работна
  *   таблица отпадат. Не може, ако дял е в издадено известие (поправката е с
  *   ръчна корекция), ако има решение или ръчна операция по сметката.
+ * - „Разпредели“ (стъпка 3): сума за всеки имот, сборът е точно сумата, която
+ *   чака; Excel с „№ имот“ и „сума“ само попълва формата; „Отмени разбивката“
+ *   е като „Преразпредели“ и със същите откази.
  * - решава само служител с „четене и запис“ и „всички имоти“.
  */
 final class AmountSplits
@@ -142,10 +149,11 @@ final class AmountSplits
     }
 
     /**
-     * Сметките на абонат „по суми“, които още са разделени по съотношение и не са
-     * начислени изцяло: всяка с бутон или със съобщение защо не може.
+     * Разделените сметки на абонат „по суми“, които не са начислени изцяло: по
+     * съотношение („Преразпредели по суми“) или със суми („Отмени разбивката“),
+     * всяка с бутон или със съобщение защо не може.
      *
-     * @return list<array{bill: PaidUtilityBill, blocker: ?string}>
+     * @return list<array{bill: PaidUtilityBill, kind: string, blocker: ?string}>
      */
     public function candidates(UtilityAccount $account): array
     {
@@ -167,7 +175,9 @@ final class AmountSplits
             if ($issued && Cents::from((string) ($left ?: '0')) === 0) {
                 continue; // начислена изцяло: няма какво да се преразпределя
             }
-            $result[] = ['bill' => $bill, 'blocker' => $this->blocker($bill)];
+            $result[] = $this->isSplitByAmounts($bill)
+                ? ['bill' => $bill, 'kind' => 'cancel', 'blocker' => $this->cancelBlocker($bill)]
+                : ['bill' => $bill, 'kind' => 'resplit', 'blocker' => $this->blocker($bill)];
         }
 
         return $result;
@@ -181,36 +191,256 @@ final class AmountSplits
         }
 
         DB::transaction(function () use ($bill) {
-            $companyId = $this->companyId();
-            Ledger::lockCompany($companyId);
+            Ledger::lockCompany($this->companyId());
             $blocker = $this->blocker($bill);
             if ($blocker !== null) {
                 throw ValidationException::withMessages(['bill' => $blocker]);
             }
 
-            $month = $bill->paid_at->startOfMonth()->startOfDay();
-            $total = 0;
-            foreach (array_keys($this->shares($bill)) as $propertyId) {
-                // Целият остатък по имота (решенията и ръчните операции вече са проверени: няма такива).
-                $left = Cents::from((string) ($this->entries($companyId)->where('paid_utility_bill_id', $bill->id)
-                    ->where('property_id', $propertyId)->sum('amount') ?: '0'));
-                Ledger::book($month, LedgerKind::UtilitySplit, [
-                    'account' => LedgerAccount::Utility, 'type' => ChargeType::Utility, 'property_id' => $propertyId, 'paid_utility_bill_id' => $bill->id,
-                ], -$left);
-                $total += $left;
-            }
-            Ledger::book($month, LedgerKind::UtilitySplit, [
-                'account' => LedgerAccount::Utility, 'type' => ChargeType::Utility, 'paid_utility_bill_id' => $bill->id,
-            ], $total);
-
-            // Редовете ѝ в неиздадена работна таблица отпадат (дял в издадено известие вече е отказ).
-            $dropped = ChargeDraft::query()->withoutGlobalScopes()->where('company_id', $companyId)->where('paid_utility_bill_id', $bill->id)->delete();
-
-            AuditLog::query()->make()->forceFill([
-                'company_id' => $companyId, 'user_id' => Auth::id(),
-                'auditable_type' => $bill->getTable(), 'auditable_id' => $bill->id, 'event' => 'resplit',
-                'changes' => ['amount' => ['old' => null, 'new' => Cents::format($total)], 'dropped_rows' => ['old' => null, 'new' => $dropped]],
-            ])->save();
+            $this->reverse($bill, 'resplit');
         });
+    }
+
+    /** Разпределена ли е сметката със сума за имот („Разпредели“), а не по съотношение. */
+    public function isSplitByAmounts(PaidUtilityBill $bill): bool
+    {
+        return $this->entries((int) $bill->company_id)->where('paid_utility_bill_id', $bill->id)->whereNotNull('property_id')
+            ->where('kind', LedgerKind::UtilitySplit->value)->where('amount', '>', 0)->exists();
+    }
+
+    /** Сумата, която чака разбивка (по 407 без имот), в центове. */
+    public function awaitingCents(PaidUtilityBill $bill): int
+    {
+        return Cents::from((string) ($this->entries((int) $bill->company_id)->whereNull('property_id')
+            ->where('paid_utility_bill_id', $bill->id)->sum('amount') ?: '0'));
+    }
+
+    /** @return Collection<int, Property> имотите на абоната на сметката, по реда им */
+    public function properties(PaidUtilityBill $bill): Collection
+    {
+        $ids = DB::table('utility_account_properties')->where('company_id', $bill->company_id)
+            ->where('utility_account_id', $bill->utility_account_id)->orderBy('position')->pluck('property_id')->map(fn ($id) => (int) $id);
+        $properties = Property::query()->withoutGlobalScope(RegistryVisibilityScope::class)
+            ->where('company_id', $bill->company_id)->whereIn('id', $ids)->get()->keyBy('id');
+
+        return $ids->map(fn (int $id) => $properties->get($id))->filter()->values();
+    }
+
+    /** Защо сметката не може да се разпредели със суми (съобщение), или null. */
+    public function splitBlocker(PaidUtilityBill $bill): ?string
+    {
+        if ((int) $bill->company_id !== $this->companyId()) {
+            return __('utilities.split.not_found');
+        }
+        if (! $this->isAwaiting($bill)) {
+            return __('utilities.split.not_waiting');
+        }
+        $account = UtilityAccount::query()->withoutGlobalScope(RegistryVisibilityScope::class)->find($bill->utility_account_id);
+        if ($account?->split_method !== UtilitySplitMethod::Amounts) {
+            return __('utilities.split.wrong_method');
+        }
+
+        return null;
+    }
+
+    /**
+     * „Разпредели“: сума за всеки имот на абоната; сборът е точно сумата, която чака.
+     * Записи „разбивка“ по 407: − без имот и + по всеки имот (нулевите не се пишат).
+     *
+     * @param  array<int|string, ?string>  $amounts  имот → сума („30,00“, „1 234.50“, празно = 0)
+     */
+    public function split(PaidUtilityBill $bill, array $amounts): void
+    {
+        $this->ensureCanManage();
+
+        DB::transaction(function () use ($bill, $amounts) {
+            $companyId = $this->companyId();
+            Ledger::lockCompany($companyId);
+            $blocker = $this->splitBlocker($bill);
+            if ($blocker !== null) {
+                throw ValidationException::withMessages(['bill' => $blocker]);
+            }
+
+            $order = $this->properties($bill)->pluck('id')->map(fn ($id) => (int) $id)->flip();
+            $errors = [];
+            $shares = [];
+            foreach ($amounts as $propertyId => $value) {
+                if (! is_numeric($propertyId) || ! $order->has((int) $propertyId)) {
+                    $errors['amounts'] = __('utilities.split.property');
+
+                    continue;
+                }
+                $cents = self::cents(is_scalar($value) ? (string) $value : '');
+                if ($cents === null) {
+                    $errors["amounts.{$propertyId}"] = __('utilities.split.amount');
+                } elseif ($cents > 0) {
+                    $shares[(int) $propertyId] = $cents;
+                }
+            }
+            if ($errors !== []) {
+                throw ValidationException::withMessages($errors);
+            }
+
+            $total = $this->awaitingCents($bill);
+            $sum = array_sum($shares);
+            if ($sum !== $total) {
+                throw ValidationException::withMessages(['total' => __('utilities.split.total', [
+                    'sum' => Format::money(Cents::format($sum)), 'total' => Format::money(Cents::format($total)),
+                    'diff' => Format::money(Cents::format(abs($total - $sum))),
+                ])]);
+            }
+
+            $month = $bill->paid_at->startOfMonth()->startOfDay();
+            $attributes = ['account' => LedgerAccount::Utility, 'type' => ChargeType::Utility, 'paid_utility_bill_id' => $bill->id];
+            Ledger::book($month, LedgerKind::UtilitySplit, $attributes, -$total);
+            uksort($shares, fn (int $x, int $y) => $order[$x] <=> $order[$y]);
+            foreach ($shares as $propertyId => $cents) {
+                Ledger::book($month, LedgerKind::UtilitySplit, $attributes + ['property_id' => $propertyId], $cents);
+            }
+
+            $this->audit($bill, 'split', ['amount' => ['old' => null, 'new' => Cents::format($total)],
+                'shares' => ['old' => null, 'new' => array_map(fn (int $cents) => Cents::format($cents), $shares)]]);
+        });
+    }
+
+    /** „Отмени разбивката“: обратни записи; сметката отново чака разбивка. */
+    public function cancelSplit(PaidUtilityBill $bill): void
+    {
+        $this->ensureCanManage();
+
+        DB::transaction(function () use ($bill) {
+            Ledger::lockCompany($this->companyId());
+            $blocker = $this->cancelBlocker($bill);
+            if ($blocker !== null) {
+                throw ValidationException::withMessages(['bill' => $blocker]);
+            }
+
+            $this->reverse($bill, 'cancel_split');
+        });
+    }
+
+    /** Защо разбивката не може да се отмени (съобщение), или null. */
+    public function cancelBlocker(PaidUtilityBill $bill): ?string
+    {
+        if ((int) $bill->company_id !== $this->companyId()) {
+            return __('utilities.resplit.not_found');
+        }
+        if ($this->isAwaiting($bill)) {
+            return __('utilities.resplit.waiting');
+        }
+        if (! $this->isSplitByAmounts($bill)) {
+            return __('utilities.split.not_split');
+        }
+
+        return $this->blocker($bill);
+    }
+
+    /**
+     * Excel с колони „№ имот“ (номерът в приложението) и „сума“: само попълва
+     * формата. Нищо не се записва.
+     *
+     * @return array{amounts: array<int, string>, notes: list<string>}
+     */
+    public function fromExcel(PaidUtilityBill $bill, string $path): array
+    {
+        $rows = (new XlsxReader)->rows($path) ?? throw ValidationException::withMessages(['file' => __('utilities.split.excel.not_xlsx')]);
+        $byNumber = $this->properties($bill)->keyBy(fn (Property $p) => (string) $p->number);
+
+        foreach (array_slice($rows, 0, 20, true) as $headerIndex => $header) {
+            $names = array_map(fn ($name) => mb_strtolower(Provider::normalizeName((string) $name) ?? ''), $header);
+            $numberColumn = array_search('№ имот', $names, true);
+            $amountColumn = array_search('сума', $names, true);
+            if ($numberColumn === false || $amountColumn === false) {
+                continue;
+            }
+
+            $amounts = $notes = [];
+            foreach (array_slice($rows, $headerIndex + 1, null, true) as $index => $cells) {
+                $number = trim((string) ($cells[$numberColumn] ?? ''));
+                $value = trim((string) ($cells[$amountColumn] ?? ''));
+                if ($number === '' && $value === '') {
+                    continue;
+                }
+                $line = $index + 1;
+                $number = preg_match('/^(\d+)\.0+$/', $number, $match) ? $match[1] : $number;
+                $property = $byNumber->get($number);
+                $cents = self::cents($value, true);
+                if ($property === null) {
+                    $notes[] = __('utilities.split.excel.unknown', ['line' => $line, 'number' => $number]);
+                } elseif ($cents === null) {
+                    $notes[] = __('utilities.split.excel.amount', ['line' => $line, 'value' => $value]);
+                } elseif (array_key_exists($property->id, $amounts)) {
+                    $notes[] = __('utilities.split.excel.repeated', ['line' => $line, 'number' => $number]);
+                } else {
+                    $amounts[$property->id] = Cents::format($cents);
+                }
+            }
+
+            return ['amounts' => $amounts, 'notes' => $notes];
+        }
+
+        throw ValidationException::withMessages(['file' => __('utilities.split.excel.columns')]);
+    }
+
+    /**
+     * Сума в центове, 0 или повече, до два знака: „30“, „30,5“, „1 234,56“, „70.00“;
+     * празно е 0. От Excel: число като „70.000000001“ се закръгля до цент. null при грешка.
+     */
+    private static function cents(string $value, bool $fromExcel = false): ?int
+    {
+        $value = str_replace([' ', "\u{00A0}", '€'], '', trim($value));
+        if ($value === '') {
+            return 0;
+        }
+        if (preg_match('/^\d+([.,]\d{1,2})?$/', $value)) {
+            return Cents::from(str_replace(',', '.', $value));
+        }
+        if ($fromExcel && is_numeric($value) && (float) $value >= 0) {
+            $cents = (float) $value * 100;
+
+            return abs($cents - round($cents)) < 0.0001 ? (int) round($cents) : null;
+        }
+
+        return null;
+    }
+
+    private function ensureCanManage(): void
+    {
+        if (! WorksheetRules::canManage(Auth::user())) {
+            throw new AuthorizationException(__('utilities.split.forbidden'));
+        }
+    }
+
+    /** Обратните записи на дяловете на сметката: − по всеки имот и + без имот. Проверките са направени. */
+    private function reverse(PaidUtilityBill $bill, string $event): void
+    {
+        $companyId = $this->companyId();
+        $month = $bill->paid_at->startOfMonth()->startOfDay();
+        $total = 0;
+        foreach (array_keys($this->shares($bill)) as $propertyId) {
+            // Целият остатък по имота (решенията и ръчните операции вече са проверени: няма такива).
+            $left = Cents::from((string) ($this->entries($companyId)->where('paid_utility_bill_id', $bill->id)
+                ->where('property_id', $propertyId)->sum('amount') ?: '0'));
+            Ledger::book($month, LedgerKind::UtilitySplit, [
+                'account' => LedgerAccount::Utility, 'type' => ChargeType::Utility, 'property_id' => $propertyId, 'paid_utility_bill_id' => $bill->id,
+            ], -$left);
+            $total += $left;
+        }
+        Ledger::book($month, LedgerKind::UtilitySplit, [
+            'account' => LedgerAccount::Utility, 'type' => ChargeType::Utility, 'paid_utility_bill_id' => $bill->id,
+        ], $total);
+
+        // Редовете ѝ в неиздадена работна таблица отпадат (дял в издадено известие вече е отказ).
+        $dropped = ChargeDraft::query()->withoutGlobalScopes()->where('company_id', $companyId)->where('paid_utility_bill_id', $bill->id)->delete();
+
+        $this->audit($bill, $event, ['amount' => ['old' => null, 'new' => Cents::format($total)], 'dropped_rows' => ['old' => null, 'new' => $dropped]]);
+    }
+
+    private function audit(PaidUtilityBill $bill, string $event, array $changes): void
+    {
+        AuditLog::query()->make()->forceFill([
+            'company_id' => $this->companyId(), 'user_id' => Auth::id(),
+            'auditable_type' => $bill->getTable(), 'auditable_id' => $bill->id, 'event' => $event, 'changes' => $changes,
+        ])->save();
     }
 }

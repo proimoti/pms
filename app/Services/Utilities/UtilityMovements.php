@@ -70,9 +70,18 @@ final class UtilityMovements
         $statements = Statement::query()->withoutGlobalScopes()->with(['tenant' => fn ($q) => $q->withoutGlobalScopes()])
             ->where('company_id', $companyId)->whereIn('id', $entries->pluck('statement_id')->filter()->unique())->get()->keyBy('id');
 
+        // „Разбивка“ с минус след разпределяне със суми е отмяна, иначе е преразпределяне.
+        $splitAt = $entries->filter(fn (LedgerEntry $e) => $e->kind === LedgerKind::UtilitySplit && Cents::from((string) $e->amount) > 0)
+            ->groupBy(fn (LedgerEntry $e) => $e->paid_utility_bill_id.':'.$e->property_id)->map(fn ($group) => (int) $group->min('id'));
+
         $rows = [];
         foreach ($entries as $entry) {
-            $rows[(int) $entry->property_id][] = $this->entryRow($entry, $bills, $parts, $operations, $statements);
+            $row = $this->entryRow($entry, $bills, $parts, $operations, $statements);
+            $first = $splitAt->get($entry->paid_utility_bill_id.':'.$entry->property_id);
+            if ($row['kind'] === 'resplit' && $first !== null && $first < (int) $entry->id) {
+                $row['kind'] = 'unsplit';
+            }
+            $rows[(int) $entry->property_id][] = $row;
         }
         foreach ($this->nextTenantNotes($companyId, $bills->keys()->all(), $propertyIds) as $note) {
             $rows[$note['property_id']][] = $note;
