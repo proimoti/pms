@@ -255,13 +255,13 @@ class SplitByAmountsTest extends ContractTestCase
         $this->assertSame([[$good->id, '80.00', false], [$wrong->id, '12.34', true]],
             array_map(fn ($r) => [$r['bill']->id, $r['amount'], $r['wrong']], $rows));
 
-        $html = $this->get('/utility-unallocated')->assertOk()->getContent();
+        $html = $this->get('/utility-decide')->assertOk()->getContent();
         $this->assertMatchesRegularExpression('#<tr class="row-error">(?:(?!</tr>).)*'.preg_quote($wrong->reference, '#').'(?:(?!</tr>).)*12,34(?:(?!</tr>).)*'
             .preg_quote('Грешка: абонатът не е „по суми“ – съобщете', '#').'(?:(?!</tr>).)*</tr>#su', $html);
         $this->assertMatchesRegularExpression('#<tr>(?:(?!</tr>).)*'.preg_quote($good->reference, '#').'(?:(?!</tr>).)*</tr>#su', $html);
         $this->assertSame(1, substr_count($html, 'Грешка: абонатът не е „по суми“'));
 
-        $this->assertMatchesRegularExpression('#href="/utility-unallocated\#awaiting-split"><span>Сметки, които чакат разбивка</span><span class="count">2</span>#u',
+        $this->assertMatchesRegularExpression('#href="/utility-decide\?tab=awaiting"><span>Сметки, които чакат разбивка</span><span class="count">2</span>#u',
             $this->get('/dashboard')->assertOk()->getContent());
     }
 
@@ -447,7 +447,7 @@ class SplitByAmountsTest extends ContractTestCase
     {
         $bill = $this->bill($this->amounts(), '2026-12-05', 1234.56);
 
-        $html = $this->get('/utility-unallocated')->assertOk()->getContent();
+        $html = $this->get('/utility-decide')->assertOk()->getContent();
 
         $this->assertStringContainsString('id="awaiting-split"', $html);
         $this->assertLessThan(strpos($html, __('utilities.unallocated.decide')), strpos($html, 'Чакат разбивка'));
@@ -458,18 +458,18 @@ class SplitByAmountsTest extends ContractTestCase
 
     public function test_unallocated_says_when_nothing_waits(): void
     {
-        $this->get('/utility-unallocated')->assertOk()->assertSee('Чакат разбивка')->assertSee('Няма сметки, които чакат разбивка.');
+        $this->get('/utility-decide')->assertOk()->assertSee('Чакат разбивка')->assertSee('Няма сметки, които чакат разбивка.');
     }
 
     public function test_home_shows_a_row_for_waiting_bills(): void
     {
-        $this->get('/dashboard')->assertOk()->assertDontSee('/utility-unallocated#awaiting-split', false);
+        $this->get('/dashboard')->assertOk()->assertDontSee('class="home-row" href="/utility-decide?tab=awaiting', false);
 
         $this->bill($this->amounts(), '2026-12-05', 300.00);
         $this->bill($this->amounts(['number' => '0066602']), '2026-12-05', 200.00);
 
         $html = $this->get('/dashboard')->assertOk()->getContent();
-        $this->assertMatchesRegularExpression('#<a class="home-row" href="/utility-unallocated\#awaiting-split"><span>Сметки, които чакат разбивка</span><span class="count">2</span></a>#u', $html);
+        $this->assertMatchesRegularExpression('#<a class="home-row" href="/utility-decide\?tab=awaiting"><span>Сметки, които чакат разбивка</span><span class="count">2</span></a>#u', $html);
     }
 
     public function test_form_offers_the_split_method(): void

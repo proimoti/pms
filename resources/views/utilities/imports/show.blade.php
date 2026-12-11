@@ -84,7 +84,7 @@
                 </tbody>
             </table>
         </div>
-        <p><a href="/utility-issues">{{ __('registry.sections.utility-issues') }}</a></p>
+        <p><a href="/utility-decide?tab=import">{{ __('registry.sections.utility-decide') }}: {{ __('utilities.decide.tabs.import') }}</a></p>
     @endif
 
     <p><a href="/utility-imports">{{ __('registry.back_to_list') }}</a></p>

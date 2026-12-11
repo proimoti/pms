@@ -17,6 +17,7 @@ use App\Http\Controllers\Registry\UtilityAccountController;
 use App\Http\Controllers\Utilities\UtilityImportController;
 use App\Http\Controllers\Reports\ReportController;
 use App\Http\Controllers\Utilities\UnallocatedController;
+use App\Http\Controllers\Utilities\UtilityDecideController;
 use App\Http\Controllers\Utilities\UtilityIssueController;
 use App\Http\Controllers\Registry\TenantController;
 use App\Http\Middleware\EnsureRegistryAccess;
@@ -239,7 +240,6 @@ Route::middleware('auth')->group(function () {
             Route::post('utility-imports', [UtilityImportController::class, 'store'])->name('utility-imports.store');
             Route::post('utility-imports/cancel', [UtilityImportController::class, 'cancel'])->name('utility-imports.cancel');
             Route::get('utility-imports/{batch}', [UtilityImportController::class, 'show'])->name('utility-imports.show');
-            Route::get('utility-issues', [UtilityIssueController::class, 'index'])->name('utility-issues.index');
             Route::post('utility-issues/retry', [UtilityIssueController::class, 'retry'])->name('utility-issues.retry');
             Route::post('utility-issues/{issue}/ignore', [UtilityIssueController::class, 'ignore'])->name('utility-issues.ignore');
             Route::post('utility-issues/{issue}/unignore', [UtilityIssueController::class, 'unignore'])->name('utility-issues.unignore');
@@ -254,7 +254,11 @@ Route::middleware('auth')->group(function () {
         Route::get('reports/settlements', [ReportController::class, 'settlements'])->name('reports.settlements');
 
         // Неразпределени битови сметки (PROJECT.md, част 5, 23.11.2026): вижда всеки служител, решава „управлява начисленията“.
-        Route::get('utility-unallocated', [UnallocatedController::class, 'index'])->name('utility-unallocated.index');
+        // „За решение“ (11.12.2026): вносът, „Чакат разбивка“, „Искат решение“ и „Чакат месеца“ на една страница с табове.
+        // Табът „Внос“ е само за „четене и запис“ + „всички имоти“; старите адреси водят към таба.
+        Route::get('utility-decide', [UtilityDecideController::class, 'index'])->name('utility-decide.index');
+        Route::get('utility-issues', [UtilityDecideController::class, 'oldIssues'])->name('utility-issues.index');
+        Route::get('utility-unallocated', [UtilityDecideController::class, 'oldUnallocated'])->name('utility-unallocated.index');
         Route::post('utility-bills/{bill}/resplit', [UtilityAccountController::class, 'resplit'])->middleware($manage)->name('utility-bills.resplit');
         Route::get('utility-bills/{bill}/split', [\App\Http\Controllers\Utilities\AmountSplitController::class, 'show'])->middleware($manage)->name('utility-bills.split');
         Route::post('utility-bills/{bill}/split', [\App\Http\Controllers\Utilities\AmountSplitController::class, 'store'])->middleware($manage)->name('utility-bills.split.store');

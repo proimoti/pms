@@ -142,8 +142,8 @@ class HomeScreenTest extends ScreenTestCase
         $decide = $this->section('home-decide');
 
         foreach ([
-            ['/utility-issues', __('home.decide.import')],
-            ['/utility-unallocated', __('home.decide.unallocated')],
+            ['/utility-decide?tab=import', __('home.decide.import')],
+            ['/utility-decide?tab=decide', __('home.decide.unallocated')],
             ['/charges?month=2026-12#for-decision', __('home.decide.contracts', ['month' => 'декември'])],
             ['/reports/payouts?month=12.2026', __('home.decide.no_iban')],
         ] as [$url, $label]) {

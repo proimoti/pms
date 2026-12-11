@@ -59,7 +59,7 @@ class LookTest extends ScreenTestCase
         $this->assertStringContainsString('class="side"', $html);
         $order = ['href="/dashboard"', __('registry.menu_groups.contracts'), 'href="/lease-contracts"', 'href="/owner-contracts"',
             __('registry.menu_groups.charges'), 'href="/charges"', 'href="/upcoming-charges"', 'href="/statements"',
-            __('registry.menu_groups.utilities'), 'href="/utility-imports"', 'href="/utility-unallocated"', 'href="/providers"',
+            __('registry.menu_groups.utilities'), 'href="/utility-imports"', 'href="/utility-decide"', 'href="/providers"',
             __('registry.menu_groups.registry'), 'href="/properties"', 'href="/brokers"',
             __('registry.menu_groups.reports'), 'href="/reports/expiring"', 'href="/reports/payouts"'];
         $position = -1;
@@ -111,7 +111,7 @@ class LookTest extends ScreenTestCase
         foreach (array_keys($this->lists) as $section) {
             $this->assertStringContainsString('<main class="list">', $this->get("/{$section}")->getContent(), $section);
         }
-        foreach (['/reports/expiring', '/reports/vacant', '/reports/expired', '/reports/payouts', '/statements?month=2026-12', '/utility-unallocated'] as $url) {
+        foreach (['/reports/expiring', '/reports/vacant', '/reports/expired', '/reports/payouts', '/statements?month=2026-12', '/utility-decide'] as $url) {
             $this->assertStringContainsString('<main class="list">', $this->get($url)->getContent(), $url);
         }
         $this->assertStringContainsString('<main class="board">', $this->get('/charges?month=2026-12')->getContent());

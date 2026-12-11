@@ -117,14 +117,14 @@ class UtilityImportScreensTest extends ScreenTestCase
         $this->post('/utility-imports', ['token' => $token]);
         $issue = UtilityImportIssue::query()->sole();
 
-        $this->get('/utility-issues')->assertOk()->assertSee('4444')->assertSee(__('utilities.reasons.unknown_number'))
+        $this->get('/utility-decide?tab=import')->assertOk()->assertSee('4444')->assertSee(__('utilities.reasons.unknown_number'))
             ->assertSee('/utility-accounts/create?provider_id='.$this->power->id.'&amp;number=4444', false);
 
         $this->post("/utility-issues/{$issue->id}/ignore", ['reason' => ''])->assertSessionHasErrors('reason');
-        $this->post("/utility-issues/{$issue->id}/ignore", ['reason' => 'грешно платено'])->assertRedirect('/utility-issues');
+        $this->post("/utility-issues/{$issue->id}/ignore", ['reason' => 'грешно платено'])->assertRedirect('/utility-decide?tab=import');
         $this->assertSame('ignored', $issue->fresh()->status);
-        $this->get('/utility-issues')->assertDontSee('грешно платено');
-        $this->get('/utility-issues?status=ignored')->assertSee('грешно платено');
+        $this->get('/utility-decide?tab=import')->assertDontSee('грешно платено');
+        $this->get('/utility-decide?tab=import&status=ignored')->assertSee('грешно платено');
     }
 
     public function test_ignored_list_shows_who_and_when_and_unignore_removes_the_rule(): void
@@ -136,14 +136,14 @@ class UtilityImportScreensTest extends ScreenTestCase
         $issue = UtilityImportIssue::query()->sole();
         $this->post("/utility-issues/{$issue->id}/ignore", ['reason' => 'грешно платено']);
 
-        $this->get('/utility-issues?status=ignored')->assertOk()
+        $this->get('/utility-decide?tab=import&status=ignored')->assertOk()
             ->assertSee('06.12.2026')->assertSee('30,00')->assertSee('4444')->assertSee('IZM EL')->assertSee('грешно платено')
             ->assertSee('Измислена Служителка')->assertSee($issue->fresh()->decided_at->format('d.m.Y H:i'))
             ->assertSee(__('utilities.import.unignore'))->assertSee("/utility-issues/{$issue->id}/unignore", false);
 
-        $this->post("/utility-issues/{$issue->id}/unignore")->assertRedirect('/utility-issues?status=ignored')->assertSessionHas('status');
+        $this->post("/utility-issues/{$issue->id}/unignore")->assertRedirect('/utility-decide?tab=import&status=ignored')->assertSessionHas('status');
         $this->assertSame(0, UtilityImportIssue::query()->count());
-        $this->get('/utility-issues?status=ignored')->assertDontSee('грешно платено');
+        $this->get('/utility-decide?tab=import&status=ignored')->assertDontSee('грешно платено');
     }
 
     public function test_read_only_staff_cannot_unignore(): void
@@ -182,13 +182,14 @@ class UtilityImportScreensTest extends ScreenTestCase
 
         $this->get('/utility-imports')->assertForbidden();
         $this->post('/utility-imports/preview', ['file' => $this->upload($this->rows())])->assertForbidden();
-        $this->get('/utility-issues')->assertForbidden();
+        // Табът „Внос“ на „За решение“ не се показва (11.12.2026).
+        $this->get('/utility-decide?tab=import')->assertOk()->assertDontSee('data-tab="import"', false);
     }
 
     public function test_menu_has_the_import(): void
     {
         $this->actingAs($this->staff());
 
-        $this->get('/utility-accounts')->assertSee('href="/utility-imports"', false)->assertSee('href="/utility-issues"', false);
+        $this->get('/utility-accounts')->assertSee('href="/utility-imports"', false)->assertSee('href="/utility-decide"', false);
     }
 }

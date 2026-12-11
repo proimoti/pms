@@ -62,6 +62,6 @@ return [
     'overpaid' => 'Надплатено :amount €',
     'unallocated_decide' => 'Искат решение',
     'unallocated_waiting' => 'Чакат месеца',
-    'unallocated_link' => 'Към списъка „Неразпределени сметки“',
+    'unallocated_link' => 'Към „За решение“',
     'until_now' => 'досега',
 ];

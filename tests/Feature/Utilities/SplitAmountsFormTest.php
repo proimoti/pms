@@ -378,16 +378,16 @@ class SplitAmountsFormTest extends ContractTestCase
         $bill = $this->bill('2026-12-05', 100.00);
         $wrong = $this->wrongBill();
 
-        $html = $this->get('/utility-unallocated')->assertOk()->getContent();
+        $html = $this->get('/utility-decide')->assertOk()->getContent();
 
         $this->assertStringContainsString('href="/utility-bills/'.$bill->id.'/split"', $html);
         $this->assertStringNotContainsString('/utility-bills/'.$wrong->id.'/split', $html);
         $this->assertSame(1, substr_count($html, '>'.__('utilities.split.button').'<'));
-        $this->get("/utility-bills/{$wrong->id}/split")->assertRedirect('/utility-unallocated')->assertSessionHasErrors(['bill' => __('utilities.split.wrong_method')]);
+        $this->get("/utility-bills/{$wrong->id}/split")->assertRedirect('/utility-decide?tab=awaiting')->assertSessionHasErrors(['bill' => __('utilities.split.wrong_method')]);
         $this->post("/utility-bills/{$wrong->id}/split", ['amounts' => [$this->a->id => '12.34']])->assertRedirect()->assertSessionHasErrors('bill');
         $file = $this->writeXlsx([['№ имот', 'сума'], [$this->a->number, '12.34']]);
         $this->post("/utility-bills/{$wrong->id}/split/excel", ['file' => new UploadedFile($file, 'x.xlsx', null, null, true)])
-            ->assertRedirect('/utility-unallocated')->assertSessionHasErrors(['bill' => __('utilities.split.wrong_method')])->assertSessionMissing('excel_notes');
+            ->assertRedirect('/utility-decide?tab=awaiting')->assertSessionHasErrors(['bill' => __('utilities.split.wrong_method')])->assertSessionMissing('excel_notes');
         $this->assertSame(0, LedgerEntry::query()->where('paid_utility_bill_id', $wrong->id)->where('kind', 'utility_split')->count());
     }
 
@@ -398,7 +398,7 @@ class SplitAmountsFormTest extends ContractTestCase
         $reader->forceFill(self::twoFactor())->save();
         $this->actingAs($reader);
 
-        $html = $this->get('/utility-unallocated')->assertOk()->getContent();
+        $html = $this->get('/utility-decide')->assertOk()->getContent();
         $this->assertStringNotContainsString('/split"', $html);
     }
 
@@ -416,7 +416,7 @@ class SplitAmountsFormTest extends ContractTestCase
         $this->assertTrue($bill->fresh()->isAwaitingSplit());
 
         $this->post("/utility-bills/{$bill->id}/split", ['amounts' => [$this->a->id => '40', $this->b->id => '60']])
-            ->assertRedirect('/utility-unallocated#awaiting-split')->assertSessionHas('status', __('utilities.split.done'));
+            ->assertRedirect('/utility-decide?tab=awaiting')->assertSessionHas('status', __('utilities.split.done'));
         $this->assertFalse($bill->fresh()->isAwaitingSplit());
     }
 

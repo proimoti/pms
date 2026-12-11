@@ -60,7 +60,7 @@
             </tbody>
         </table>
     </div>
-    <p><a href="/utility-unallocated">{{ __('dossiers.unallocated_link') }}</a></p>
+    <p><a href="/utility-decide?tab=decide">{{ __('dossiers.unallocated_link') }}</a></p>
 @endif
 
 <h2>{{ __('dossiers.sections.balances') }}</h2>

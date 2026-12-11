@@ -44,8 +44,7 @@ return [
         'payments' => 'Плащания',
         'manual-operations' => 'Ръчни операции',
         'utility-imports' => 'Внос на сметки',
-        'utility-issues' => 'За решение (внос)',
-        'utility-unallocated' => 'Неразпределени сметки',
+        'utility-decide' => 'За решение',
     ],
     'new' => [
         'properties' => 'Нов имот',
@@ -87,11 +86,11 @@ return [
         'registry' => ['properties', 'owners', 'beneficiaries', 'tenants', 'brokers'],
         'contracts' => ['lease-contracts', 'owner-contracts'],
         'charges' => ['charges', 'upcoming-charges', 'statements', 'payments', 'manual-operations', 'export'],
-        'utilities' => ['utility-imports', 'utility-issues', 'utility-unallocated', 'utility-accounts', 'funds', 'providers'],
+        'utilities' => ['utility-imports', 'utility-decide', 'utility-accounts', 'funds', 'providers'],
         'reports' => ['reports/expiring', 'reports/vacant', 'reports/expired', 'reports/payouts', 'reports/settlements'],
     ],
     // Разделите само за служител, който управлява начисленията („четене и запис“ и „всички имоти“).
-    'menu_manage_only' => ['utility-imports', 'utility-issues', 'export'],
+    'menu_manage_only' => ['utility-imports', 'export'],
     // Само за администратора на фирмата (05.12.2026).
     'menu_admin_only' => ['manual-operations'],
     'search' => 'Търсене',

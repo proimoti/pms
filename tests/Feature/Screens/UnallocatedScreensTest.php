@@ -57,8 +57,8 @@ class UnallocatedScreensTest extends ScreenTestCase
     {
         $this->bill(48.20);
 
-        $this->get('/utility-unallocated')->assertOk()
-            ->assertSee(__('registry.sections.utility-unallocated'))
+        $this->get('/utility-decide')->assertOk()
+            ->assertSee(__('registry.sections.utility-decide'))
             ->assertSee('Измислено Електро')->assertSee('№ 0012345')->assertSee('№ 101')->assertSee('48,20')
             ->assertSee(__('utilities.unallocated.reasons.vacant'))
             ->assertSee(__('utilities.unallocated.to_manager'))
@@ -73,7 +73,7 @@ class UnallocatedScreensTest extends ScreenTestCase
         ]);
         $this->bill(90.00);
 
-        $this->get('/utility-unallocated')->assertOk()
+        $this->get('/utility-decide')->assertOk()
             ->assertSee(__('utilities.unallocated.waiting'))->assertSee('90,00')
             ->assertSee(__('utilities.unallocated.waiting_reasons.month', ['month' => 'Декември 2026']))
             ->assertDontSee(__('utilities.unallocated.to_manager'));
@@ -84,12 +84,12 @@ class UnallocatedScreensTest extends ScreenTestCase
         $bill = $this->bill(48.20);
 
         $this->post('/utility-unallocated/manager', ['bill' => $bill->id, 'property' => $this->flat->id, 'reason' => 'празен'])
-            ->assertRedirect('/utility-unallocated')->assertSessionHasNoErrors();
+            ->assertRedirect('/utility-decide?tab=decide')->assertSessionHasNoErrors();
         $decision = UtilityDecision::query()->sole();
         $this->assertSame('-48.20', LedgerEntry::query()->where('kind', LedgerKind::ManagerCost)->sole()->amount);
-        $this->get('/utility-unallocated')->assertSee(__('utilities.unallocated.decisions'))->assertSee('празен');
+        $this->get('/utility-decide')->assertSee(__('utilities.unallocated.decisions'))->assertSee('празен');
 
-        $this->post("/utility-decisions/{$decision->id}/cancel", ['reason' => 'грешка'])->assertRedirect('/utility-unallocated');
+        $this->post("/utility-decisions/{$decision->id}/cancel", ['reason' => 'грешка'])->assertRedirect('/utility-decide?tab=decide');
         $this->assertNotNull($decision->fresh()->cancelled_at);
         $this->assertSame(['-48.20', '48.20'], LedgerEntry::query()->where('kind', LedgerKind::ManagerCost)->orderBy('id')->pluck('amount')->all());
     }
@@ -107,7 +107,7 @@ class UnallocatedScreensTest extends ScreenTestCase
         $bill = $this->bill(48.20);
         $this->actingAs($this->readOnlyStaff());
 
-        $this->get('/utility-unallocated')->assertOk()->assertSee('48,20')->assertDontSee(__('utilities.unallocated.to_manager'));
+        $this->get('/utility-decide')->assertOk()->assertSee('48,20')->assertDontSee(__('utilities.unallocated.to_manager'));
         $this->post('/utility-unallocated/manager', ['bill' => $bill->id, 'property' => $this->flat->id, 'reason' => 'х'])->assertForbidden();
     }
 
@@ -125,7 +125,7 @@ class UnallocatedScreensTest extends ScreenTestCase
         (new UserProperty)->forceFill(['company_id' => $this->company->id, 'user_id' => $assigned->id, 'property_id' => $this->flat->id])->save();
         $this->actingAs($assigned);
 
-        $this->get('/utility-unallocated')->assertOk()->assertSee('48,20')->assertDontSee('31,11');
+        $this->get('/utility-decide')->assertOk()->assertSee('48,20')->assertDontSee('31,11');
     }
 
     public function test_company_a_does_not_see_or_cancel_decisions_of_company_b(): void
@@ -139,7 +139,7 @@ class UnallocatedScreensTest extends ScreenTestCase
         $foreignStaff = $this->staff([], $this->otherCompany);
         $this->assertSame($this->otherCompany->id, $foreignStaff->company_id);
         $this->actingAs($foreignStaff);
-        $this->get('/utility-unallocated')->assertOk()->assertDontSee('48,20')->assertDontSee('№ 0012345');
+        $this->get('/utility-decide')->assertOk()->assertDontSee('48,20')->assertDontSee('№ 0012345');
         $this->post("/utility-decisions/{$decision->id}/cancel", ['reason' => 'опит'])->assertNotFound();
         $this->post('/utility-unallocated/manager', ['bill' => $bill->id, 'property' => $this->flat->id, 'reason' => 'опит'])->assertSessionHasErrors('decision');
         $this->assertNull($decision->fresh()->cancelled_at);
@@ -147,6 +147,6 @@ class UnallocatedScreensTest extends ScreenTestCase
 
     public function test_menu_has_the_unallocated_list(): void
     {
-        $this->get('/utility-unallocated')->assertSee('href="/utility-unallocated"', false);
+        $this->get('/utility-decide')->assertSee('href="/utility-decide"', false);
     }
 }

@@ -1,10 +1,4 @@
-@extends('layouts.app')
-
-@section('title', __('utilities.import.issues_title'))
-@section('width', 'board')
-
-@section('content')
-    <h1>{{ __('utilities.import.issues_title') }}</h1>
+{{-- Таб „Внос“ на „За решение“ (11.12.2026): редовете „за решение“ от вноса. --}}
     <p class="muted">{{ __('utilities.import.issues_hint') }}</p>
 
     <div class="row" style="justify-content: flex-start;">
@@ -13,7 +7,7 @@
                 @if ($status === $key)
                     <strong>{{ __('utilities.import.'.$label) }}</strong>
                 @else
-                    <a href="/utility-issues{{ $key === 'open' ? '' : '?status='.$key }}">{{ __('utilities.import.'.$label) }}</a>
+                    <a href="/utility-decide?tab=import{{ $key === 'open' ? '' : '&status='.$key }}">{{ __('utilities.import.'.$label) }}</a>
                 @endif
                 {{ $loop->last ? '' : '·' }}
             @endforeach
@@ -100,4 +94,3 @@
         </div>
         @include('registry.partials.pagination', ['paginator' => $issues])
     @endif
-@endsection

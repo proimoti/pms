@@ -1,10 +1,7 @@
-@extends('layouts.app')
-
+{{-- Табовете „Чакат разбивка“, „Искат решение“ и „Чакат месеца“ на „За решение“ (11.12.2026);
+     $part казва кой таб. Преди това — страницата „Неразпределени сметки“. --}}
 @use('App\Support\Format')
 @use('App\Services\Charges\Month')
-
-@section('title', __('registry.sections.utility-unallocated'))
-@section('width', 'list')
 
 {{-- Общите колони на един ред: сметка, имот, период и суми. --}}
 @php($cells = function ($item) use ($properties) {
@@ -17,13 +14,9 @@
     ];
 })
 
-@section('content')
-    <h1>{{ __('registry.sections.utility-unallocated') }}</h1>
-    <p class="muted">{{ __('utilities.unallocated.intro') }}</p>
-
-    {{-- Всяка сума по 407 без имот (08.12.2026), най-горе; при абонат, който не е „по суми“, редът е грешка (09.12.2026). --}}
-    <h2 id="awaiting-split">{{ __('utilities.unallocated.awaiting') }}</h2>
-    <p class="muted">{{ __('utilities.unallocated.awaiting_intro') }}</p>
+@if ($part === 'awaiting')
+    {{-- Всяка сума по 407 без имот (08.12.2026); при абонат, който не е „по суми“, редът е грешка (09.12.2026). --}}
+    <p class="muted" id="awaiting-split">{{ __('utilities.unallocated.awaiting_intro') }}</p>
     @if ($awaiting === [])
         <p class="muted">{{ __('utilities.unallocated.none_awaiting') }}</p>
     @else
@@ -53,8 +46,10 @@
             </table>
         </div>
     @endif
+@endif
 
-    <h2>{{ __('utilities.unallocated.decide') }}</h2>
+@if ($part === 'decide')
+    <p class="muted">{{ __('utilities.unallocated.intro') }}</p>
     @if ($decide === [])
         <p class="muted">{{ __('utilities.unallocated.empty') }}</p>
     @else
@@ -118,8 +113,9 @@
             </table>
         </div>
     @endif
+@endif
 
-    <h2>{{ __('utilities.unallocated.waiting') }}</h2>
+@if ($part === 'waiting')
     <p class="muted">{{ __('utilities.unallocated.waiting_intro') }}</p>
     @if ($waiting === [])
         <p class="muted">{{ __('utilities.unallocated.none_waiting') }}</p>
@@ -152,7 +148,10 @@
             </table>
         </div>
     @endif
+@endif
 
+{{-- Взетите решения: в таба „Искат решение“, под списъка. --}}
+@if ($part === 'decide')
     <h2>{{ __('utilities.unallocated.decisions') }}</h2>
     @if ($decisions->isEmpty())
         <p class="muted">{{ __('registry.empty') }}</p>
@@ -198,4 +197,4 @@
             </table>
         </div>
     @endif
-@endsection
+@endif

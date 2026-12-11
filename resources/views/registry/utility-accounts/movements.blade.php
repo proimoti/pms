@@ -29,7 +29,7 @@
             @endforeach
             @if ($awaiting !== '0.00')
                 <tr>
-                    <td><a href="/utility-unallocated#awaiting-split">{{ __('utilities.movements.awaiting') }}</a></td>
+                    <td><a href="/utility-decide?tab=awaiting">{{ __('utilities.movements.awaiting') }}</a></td>
                     <td class="num">{{ Format::money($awaiting) }}</td>
                 </tr>
             @endif

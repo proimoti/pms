@@ -63,7 +63,7 @@
         </div>
         <div class="actions">
             <button type="submit">{{ __('utilities.split.save') }}</button>
-            <a class="button secondary" href="/utility-unallocated#awaiting-split">{{ __('utilities.split.back') }}</a>
+            <a class="button secondary" href="/utility-decide?tab=awaiting">{{ __('utilities.split.back') }}</a>
         </div>
     </form>
 

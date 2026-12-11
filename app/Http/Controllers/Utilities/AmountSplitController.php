@@ -22,7 +22,7 @@ class AmountSplitController extends Controller
     {
         $blocker = $this->splits->splitBlocker($bill);
         if ($blocker !== null) {
-            return redirect('/utility-unallocated')->withErrors(['bill' => $blocker]);
+            return redirect('/utility-decide?tab=awaiting')->withErrors(['bill' => $blocker]);
         }
         $bill->load(['account' => fn ($q) => $q->withoutGlobalScopes()->with('provider')]);
 
@@ -38,7 +38,7 @@ class AmountSplitController extends Controller
     {
         $this->splits->split($bill, (array) $request->input('amounts', []));
 
-        return redirect('/utility-unallocated#awaiting-split')->with('status', __('utilities.split.done'));
+        return redirect('/utility-decide?tab=awaiting')->with('status', __('utilities.split.done'));
     }
 
     /** Excel само попълва формата: сумите се връщат като въведени, нищо не се записва. */
@@ -46,7 +46,7 @@ class AmountSplitController extends Controller
     {
         $blocker = $this->splits->splitBlocker($bill);
         if ($blocker !== null) {
-            return redirect('/utility-unallocated')->withErrors(['bill' => $blocker]);
+            return redirect('/utility-decide?tab=awaiting')->withErrors(['bill' => $blocker]);
         }
         $request->validate(['file' => ['required', 'file', 'max:10240']], [], ['file' => __('utilities.split.excel.file')]);
 
