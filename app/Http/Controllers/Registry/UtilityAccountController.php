@@ -82,6 +82,11 @@ class UtilityAccountController extends RegistryController
             'account' => $account,
             'resplit' => app(AmountSplits::class)->candidates($account),
             'canManage' => WorksheetRules::canManage(auth()->user()),
+            // Платените сметки, най-новите първи; отменените с причината (10.12.2026).
+            'bills' => PaidUtilityBill::query()->where('utility_account_id', $account->id)
+                ->with(['cancellation' => fn ($q) => $q->withoutGlobalScope(\App\Models\Scopes\RegistryVisibilityScope::class)->with('cancelledBy')])
+                ->orderByDesc('paid_at')->orderByDesc('id')->get(),
+            'isAdmin' => (bool) auth()->user()?->is_company_admin,
         ]);
     }
 

@@ -80,7 +80,7 @@ class UtilityImportController extends Controller
 
     public function show(ImportBatch $batch): View
     {
-        $batch->load(['bills.account.provider', 'bills.parts.property', 'issues', 'importedBy']);
+        $batch->load(['bills.cancellation', 'bills.account.provider', 'bills.parts.property', 'issues', 'importedBy']);
 
         return view('utilities.imports.show', ['batch' => $batch]);
     }

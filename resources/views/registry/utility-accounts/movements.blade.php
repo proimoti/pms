@@ -83,6 +83,9 @@
                                                     · {{ __('utilities.movements.share', ['share' => Format::percent($row['share']), 'amount' => Format::money($row['bill_amount'])]) }}
                                                 @endif
                                                 @break
+                                            @case('cancelled')
+                                                {{ __('utilities.movements.transfer', ['reference' => $row['reference']]) }} · {{ $row['reason'] }}
+                                                @break
                                             @case('issue')
                                             @case('correction')
                                                 @if ($row['statement_id'])

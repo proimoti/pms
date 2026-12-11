@@ -128,12 +128,12 @@ class ManualOperationController extends Controller
         return Property::query()->when($ids !== null, fn ($q) => $q->whereIn('id', $ids))->orderBy('number')->get(['id', 'number']);
     }
 
-    /** Платените сметки на избрания абонат (най-новите първи). */
+    /** Платените сметки на избрания абонат (най-новите първи), без отменените (10.12.2026). */
     private function bills(array $input): Collection
     {
         $meter = is_numeric($input['utility_account_id'] ?? null) ? (int) $input['utility_account_id'] : null;
 
-        return $meter === null ? collect() : PaidUtilityBill::query()->where('utility_account_id', $meter)
+        return $meter === null ? collect() : PaidUtilityBill::query()->active()->where('utility_account_id', $meter)
             ->orderByDesc('paid_at')->limit(100)->get(['id', 'paid_at', 'amount', 'reference']);
     }
 }

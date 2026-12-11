@@ -108,7 +108,7 @@ final class AmountSplits
     private function shares(PaidUtilityBill $bill): array
     {
         return $this->entries((int) $bill->company_id)->where('paid_utility_bill_id', $bill->id)->whereNotNull('property_id')
-            ->whereIn('kind', [LedgerKind::UtilityPaid->value, LedgerKind::UtilitySplit->value])
+            ->whereIn('kind', [LedgerKind::UtilityPaid->value, LedgerKind::UtilitySplit->value, LedgerKind::UtilityCancel->value])
             ->groupBy('property_id')->selectRaw('property_id, SUM(amount) as amount')->get()
             ->mapWithKeys(fn ($row) => [(int) $row->property_id => Cents::from((string) $row->amount)])
             ->filter(fn (int $cents) => $cents !== 0)->all();
@@ -131,6 +131,17 @@ final class AmountSplits
         if ($this->shares($bill) === []) {
             return __('utilities.resplit.no_shares');
         }
+        return $this->usedBy($bill);
+    }
+
+    /**
+     * Сметката вече е ползвана и дяловете ѝ не се връщат: дял в издадено известие,
+     * неотменено решение или ръчна операция (съобщение), или null. Общо за
+     * „Преразпредели“, „Отмени разбивката“ и „Отмени внесената сметка“.
+     */
+    public function usedBy(PaidUtilityBill $bill): ?string
+    {
+        $companyId = (int) $bill->company_id;
         $statements = DB::table('statement_lines as l')->join('statements as s', 's.id', '=', 'l.statement_id')
             ->where('l.company_id', $companyId)->where('l.paid_utility_bill_id', $bill->id)
             ->orderBy('s.number')->distinct()->pluck('s.number');

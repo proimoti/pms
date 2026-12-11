@@ -178,7 +178,7 @@ return [
         'tenant_ledger' => 'Сметка на наемателя (418)',
         'no_entries' => 'Няма записи в книгата.',
         'accounts' => ['418' => 'наемател (418)', '491' => 'депозит (491)', '408' => 'собственик (408)', '407' => 'битови сметки (407)'],
-        'kinds' => ['issue' => 'издаване', 'correction' => 'корекция', 'manual' => 'ръчна корекция', 'utility_paid' => 'платена сметка', 'fund_income' => 'приход във фонда', 'fund_expense' => 'разход от фонда', 'manager_cost' => 'за сметка на управителя', 'utility_split' => 'разбивка на сметка', 'payment' => 'плащане', 'payment_reversal' => 'сторно на плащане', 'payout' => 'изплащане', 'payout_reversal' => 'сторно на изплащане', 'opening' => 'начално салдо', 'opening_reversal' => 'сторно на начално салдо', 'deposit_offset' => 'депозит: прихващане', 'deposit_refund' => 'депозит: връщане', 'deposit_income' => 'депозит: приход', 'manual_operation' => 'ръчна операция'],
+        'kinds' => ['issue' => 'издаване', 'correction' => 'корекция', 'manual' => 'ръчна корекция', 'utility_paid' => 'платена сметка', 'fund_income' => 'приход във фонда', 'fund_expense' => 'разход от фонда', 'manager_cost' => 'за сметка на управителя', 'utility_split' => 'разбивка на сметка', 'utility_cancel' => 'отменена сметка', 'payment' => 'плащане', 'payment_reversal' => 'сторно на плащане', 'payout' => 'изплащане', 'payout_reversal' => 'сторно на изплащане', 'opening' => 'начално салдо', 'opening_reversal' => 'сторно на начално салдо', 'deposit_offset' => 'депозит: прихващане', 'deposit_refund' => 'депозит: връщане', 'deposit_income' => 'депозит: приход', 'manual_operation' => 'ръчна операция'],
         'entry_date' => 'Дата на записа',
     ],
 

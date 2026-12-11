@@ -146,6 +146,7 @@ final class UtilityMovements
             LedgerKind::Correction => ['correction', $entry->entry_date],
             LedgerKind::ManagerCost => [$amount < 0 ? 'manager' : 'manager_cancel', $entry->entry_date],
             LedgerKind::UtilitySplit => [$amount > 0 ? 'split' : 'resplit', $entry->entry_date],
+            LedgerKind::UtilityCancel => ['cancelled', $entry->entry_date],
             LedgerKind::ManualOperation => [$operation?->reversal_of_id === null ? 'manual' : 'manual_reversal', $operation?->operated_on ?? $entry->entry_date],
             default => ['other', $entry->entry_date],
         };
@@ -160,7 +161,7 @@ final class UtilityMovements
             'property_id' => (int) $entry->property_id, 'order' => (int) $entry->id,
             'date' => $date->toDateString(), 'kind' => $kind, 'amount' => Cents::format($amount),
             'bill_id' => $bill?->id, 'statement_id' => $statement?->id, 'manual_operation_id' => $operation?->id,
-            'reference' => $kind === 'paid' ? $bill?->reference : null,
+            'reference' => in_array($kind, ['paid', 'cancelled'], true) ? $bill?->reference : null,
             'share' => $share, 'bill_amount' => $share === null ? null : (string) $bill->amount,
             'statement_number' => $statement?->number, 'tenant' => $statement?->tenant?->name,
             'month' => $entry->month, 'operation_number' => $number,

@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\DB;
  * - фиксирана такса: 418/… → фонд/номера на фонда;
  * - депозит 418 → 491/договор/имот; неустойка и „Друго“ → сметките от настройките;
  * - платена сметка (по настройка): 407/… → банка (ePay/EasyPay); платена от фонда: фонд → банка;
+ *   отменена сметка: същият ред с минус;
  * - за сметка на управителя: разход → 407/…;
  * - ръчна операция с отметка за експорт (05.12.2026): един ред „дебит – кредит“
  *   със страните ѝ (каса, банка, приход и разход — от настройките), основание
@@ -184,14 +185,15 @@ final class MicroinvestRows
                 $bill = $bills[$e->paid_utility_bill_id] ?? null;
                 $billAccount = $accounts[$bill?->utility_account_id] ?? null;
                 $bank = $bill?->source === 'epay' ? $s->get('bank_epay') : $s->get('bank_easypay');
-                if ($kind === LedgerKind::UtilityPaid || $kind === LedgerKind::FundExpense) {
+                if (in_array($kind, [LedgerKind::UtilityPaid, LedgerKind::FundExpense, LedgerKind::UtilityCancel], true)) {
                     if (! $s->includePaidBills()) {
                         continue; // не се експортира и не влиза в сверката
                     }
                     $included[] = $e;
-                    $debit = $kind === LedgerKind::FundExpense ? $fund($e->fund_id) : $utility($bill?->utility_account_id, $e->property_id);
-                    // Едно плащане е един ред: частите по имотите на общия абонат се събират.
-                    $key = $debit.'|'.$bank.'|'.($bill?->reference ?? $e->id);
+                    $debit = $e->fund_id !== null ? $fund($e->fund_id) : $utility($bill?->utility_account_id, $e->property_id);
+                    // Едно плащане е един ред: частите по имотите на общия абонат се събират. Отменената
+                    // сметка (10.12.2026) е отделен ред със същите сметки и минус (сторно).
+                    $key = $debit.'|'.$bank.'|'.($e->paid_utility_bill_id ?? 'e'.$e->id).'|'.($kind === LedgerKind::UtilityCancel ? 'cancel' : 'paid');
                     $paid[$key] ??= $row(0, $debit, (string) $bank, $kindLabel($billAccount?->kind), (string) ($bill?->reference ?? $e->id));
                     $paid[$key]['cents'] += $cents;
                 } elseif ($kind === LedgerKind::ManagerCost) {

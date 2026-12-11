@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Платена битова сметка, внесена от EasyPay или ePay (PROJECT.md, т. 5.3).
@@ -58,6 +59,24 @@ class PaidUtilityBill extends Model
     public function isShared(): bool
     {
         return $this->parts()->count() > 1;
+    }
+
+    /** Отмяната (10.12.2026): отменената сметка остава в историята, номерът ѝ е свободен. */
+    public function cancellation(): HasOne
+    {
+        return $this->hasOne(PaidUtilityBillCancellation::class);
+    }
+
+    public function isCancelled(): bool
+    {
+        return $this->cancellation()->exists();
+    }
+
+    /** Само неотменените сметки. */
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->whereNotExists(fn ($q) => $q->selectRaw('1')->from('paid_utility_bill_cancellations as c')
+            ->whereColumn('c.paid_utility_bill_id', $query->getModel()->qualifyColumn('id')));
     }
 
     /** Чака разбивка по суми: по 407 има салдо без имот (08.12.2026). */

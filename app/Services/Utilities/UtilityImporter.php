@@ -37,7 +37,8 @@ use LogicException;
  * - сметка на абонат „по суми“ (08.12.2026) не се дели: без части, един запис
  *   по 407 без имот за цялата сума; чака разбивка;
  * - двоен внос: номерът на превода (EasyPay) или системният код (ePay) се
- *   приема веднъж във фирмата (и в базата); вносът заключва фирмата;
+ *   приема веднъж във фирмата (и в базата); вносът заключва фирмата; след
+ *   „Отмени внесената сметка“ (10.12.2026) номерът е свободен (нов опит);
  * - всичко неразпознато е „за решение“; приходите в ePay се пропускат тихо,
  *   банковите такси се пропускат и само се броят;
  * - само служител с „четене и запис“ и „всички имоти“.
@@ -83,6 +84,7 @@ final class UtilityImporter
                 $row = $issue->row;
                 UtilityImportIssue::query()->create([
                     'import_batch_id' => $batch->id, 'source' => $source, 'reference' => $row->reference,
+                    'attempt' => $this->nextAttempt(UtilityImportIssue::query(), $source, $row->reference),
                     'paid_at' => $row->paidAt, 'amount' => $row->amountCents === null ? null : Cents::format($row->amountCents),
                     'provider_name' => $row->providerName, 'provider_id' => $issue->providerId, 'number' => $row->number,
                     'description' => $row->description === null ? null : mb_substr($row->description, 0, 500), 'details' => $row->details,
@@ -197,10 +199,11 @@ final class UtilityImporter
     private function classify(string $source, array $rows): ImportPreview
     {
         $references = array_values(array_filter(array_map(fn (ImportRow $row) => $row->reference, $rows)));
+        // Отменената сметка (10.12.2026) не пази номера; внесеният ред „за решение“ е самата сметка.
         $known = array_flip(array_merge(
-            PaidUtilityBill::query()->withoutGlobalScope(RegistryVisibilityScope::class)
+            PaidUtilityBill::query()->withoutGlobalScope(RegistryVisibilityScope::class)->active()
                 ->where('source', $source)->whereIn('reference', $references)->pluck('reference')->all(),
-            UtilityImportIssue::query()->withoutGlobalScope(RegistryVisibilityScope::class)
+            UtilityImportIssue::query()->withoutGlobalScope(RegistryVisibilityScope::class)->where('status', '<>', UtilityImportIssue::IMPORTED)
                 ->where('source', $source)->whereIn('reference', $references)->pluck('reference')->all(),
         ));
 
@@ -313,7 +316,7 @@ final class UtilityImporter
 
         $bill = PaidUtilityBill::query()->create([
             'import_batch_id' => $batchId, 'utility_account_id' => $preview->account->id, 'source' => $source,
-            'reference' => $row->reference, 'paid_at' => $row->paidAt, 'amount' => Cents::format($row->amountCents),
+            'reference' => $row->reference, 'attempt' => $this->nextAttempt(PaidUtilityBill::query(), $source, $row->reference), 'paid_at' => $row->paidAt, 'amount' => Cents::format($row->amountCents),
             'provider_name' => $row->providerName, 'file_number' => $row->number,
             'description' => $row->description === null ? null : mb_substr($row->description, 0, 500), 'details' => $row->details,
         ]);
@@ -350,8 +353,23 @@ final class UtilityImporter
 
     private function billExists(string $source, string $reference): bool
     {
-        return PaidUtilityBill::query()->withoutGlobalScope(RegistryVisibilityScope::class)
+        return PaidUtilityBill::query()->withoutGlobalScope(RegistryVisibilityScope::class)->active()
             ->where('source', $source)->where('reference', $reference)->exists();
+    }
+
+    /**
+     * Опитът за номера (10.12.2026): 1, а след отменена сметка — следващият.
+     * В базата номерът е уникален заедно с опита; че предишните са отменени,
+     * проверява вносът (под заключването на фирмата).
+     */
+    private function nextAttempt($query, string $source, ?string $reference): int
+    {
+        if ($reference === null) {
+            return 1;
+        }
+
+        return (int) $query->withoutGlobalScope(RegistryVisibilityScope::class)
+            ->where('source', $source)->where('reference', $reference)->max('attempt') + 1;
     }
 
     private function ensureCanManage(): void

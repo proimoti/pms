@@ -42,7 +42,10 @@
                                 № {{ $part->property?->number }}@if ($bill->parts->count() > 1): {{ \App\Support\Format::money($part->amount) }}@endif{{ $loop->last ? '' : ',' }}
                             @endforeach
                         </td>
-                        <td>{{ $bill->reference }}</td>
+                        <td>
+                            {{ $bill->reference }}
+                            @if ($bill->cancellation) · <strong>{{ __('utilities.cancel_bill.cancelled') }}</strong>@endif
+                        </td>
                         <td class="num">{{ \App\Support\Format::money($bill->amount) }}</td>
                     </tr>
                 @endforeach

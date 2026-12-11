@@ -105,6 +105,46 @@
         @error('bill')<p class="error">{{ $message }}</p>@enderror
     @endif
 
+    {{-- Платените сметки; „Отмени“ — само администраторът на фирмата (10.12.2026). --}}
+    @if ($bills->isNotEmpty())
+        <h2>{{ __('utilities.cancel_bill.section') }}</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>{{ __('utilities.unallocated.fields.paid_at') }}</th>
+                    <th>{{ __('utilities.movements.basis') }}</th>
+                    <th class="num">{{ __('utilities.import.amount') }}</th>
+                    <th>{{ __('utilities.cancel_bill.state') }}</th>
+                    <th></th>
+                </tr>
+                </thead>
+                <tbody>
+                @foreach ($bills as $bill)
+                    <tr>
+                        <td>{{ \App\Support\Format::date($bill->paid_at) }}</td>
+                        <td>{{ __('utilities.movements.transfer', ['reference' => $bill->reference]) }}</td>
+                        <td class="num">{{ \App\Support\Format::money((string) $bill->amount) }}</td>
+                        <td>
+                            @if ($bill->cancellation)
+                                <strong>{{ __('utilities.cancel_bill.cancelled') }}</strong>
+                                <div class="muted">{{ __('utilities.cancel_bill.cancelled_by', ['date' => $bill->cancellation->created_at?->format('d.m.Y'), 'name' => $bill->cancellation->cancelledBy?->name, 'reason' => $bill->cancellation->reason]) }}</div>
+                            @else
+                                {{ __('utilities.cancel_bill.active') }}
+                            @endif
+                        </td>
+                        <td>
+                            @if (! $bill->cancellation && $isAdmin)
+                                <a class="button secondary" style="margin-top: 0;" href="/utility-bills/{{ $bill->id }}/cancel">{{ __('utilities.cancel_bill.button') }}</a>
+                            @endif
+                        </td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+        </div>
+    @endif
+
     <div class="actions" style="margin-top: 18px;">
         <a class="button secondary" style="margin-top: 0;" href="/utility-accounts/{{ $account->id }}/movements">{{ __('utilities.movements.title') }}</a>
     </div>

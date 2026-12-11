@@ -87,7 +87,7 @@ final class UtilityCalculator
         // която чака разбивка, или преразпределена няма суми по имоти и не се дели.
         $amounts = DB::table('ledger_entries')->where('company_id', $companyId)->where('paid_utility_bill_id', $bill->id)
             ->where('account', LedgerAccount::Utility->value)->whereNull('fund_id')->whereNotNull('property_id')
-            ->whereIn('kind', [LedgerKind::UtilityPaid->value, LedgerKind::UtilitySplit->value])
+            ->whereIn('kind', [LedgerKind::UtilityPaid->value, LedgerKind::UtilitySplit->value, LedgerKind::UtilityCancel->value])
             ->groupBy('property_id')->selectRaw('property_id, SUM(amount) as amount, MIN(id) as first_id')
             ->orderBy('first_id')->get()
             ->filter(fn ($row) => Cents::from((string) $row->amount) > 0);

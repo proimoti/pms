@@ -259,6 +259,8 @@ Route::middleware('auth')->group(function () {
         Route::get('utility-bills/{bill}/split', [\App\Http\Controllers\Utilities\AmountSplitController::class, 'show'])->middleware($manage)->name('utility-bills.split');
         Route::post('utility-bills/{bill}/split', [\App\Http\Controllers\Utilities\AmountSplitController::class, 'store'])->middleware($manage)->name('utility-bills.split.store');
         Route::post('utility-bills/{bill}/split/excel', [\App\Http\Controllers\Utilities\AmountSplitController::class, 'excel'])->middleware($manage)->name('utility-bills.split.excel');
+        Route::get('utility-bills/{bill}/cancel', [\App\Http\Controllers\Utilities\PaidBillCancellationController::class, 'show'])->name('utility-bills.cancel');
+        Route::post('utility-bills/{bill}/cancel', [\App\Http\Controllers\Utilities\PaidBillCancellationController::class, 'store'])->name('utility-bills.cancel.store');
         Route::post('utility-bills/{bill}/cancel-split', [\App\Http\Controllers\Utilities\AmountSplitController::class, 'cancel'])->middleware($manage)->name('utility-bills.cancel-split');
         Route::post('utility-unallocated/manager',[UnallocatedController::class, 'toManager'])->middleware($manage)->name('utility-unallocated.manager');
         Route::post('utility-unallocated/next-tenant', [UnallocatedController::class, 'toNextTenant'])->middleware($manage)->name('utility-unallocated.next-tenant');

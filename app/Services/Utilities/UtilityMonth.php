@@ -35,6 +35,7 @@ final class UtilityMonth
 
         return PaidUtilityBill::query()->withoutGlobalScope(RegistryVisibilityScope::class)
             ->where('company_id', $companyId)
+            ->active() // отменената сметка (10.12.2026) не влиза в месеца
             // Сметките „плаща се от фонд“ не се делят на наемателите (PROJECT.md, „Общ фонд“).
             ->whereIn('utility_account_id', fn ($q) => $q->select('id')->from('utility_accounts')
                 ->where('company_id', $companyId)->where('paid_from_fund', false))

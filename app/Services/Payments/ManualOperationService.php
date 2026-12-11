@@ -316,6 +316,12 @@ final class ManualOperationService
 
                         return null;
                     }
+                    // Отменената сметка не се избира (10.12.2026).
+                    if (DB::table('paid_utility_bill_cancellations')->where('company_id', $meter->company_id)->where('paid_utility_bill_id', $bill)->exists()) {
+                        $errors->add($side.'.paid_utility_bill_id', __('manual.errors.bill_cancelled'));
+
+                        return null;
+                    }
                 }
 
                 return ['utility_account_id' => $meter->id, 'property_id' => $property, 'paid_utility_bill_id' => $bill === null ? null : (int) $bill] + $values;
