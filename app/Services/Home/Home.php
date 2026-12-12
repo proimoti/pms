@@ -98,12 +98,16 @@ final class Home
     /** Действащи договори за управление с плащане по банка към бенефициент без IBAN (на датата). */
     private function withoutIban(CarbonImmutable $day): int
     {
-        return OwnerContract::query()->whereNull('archived_at')->get()
-            ->filter(fn (OwnerContract $contract) => $contract->isActiveOn($day))
-            ->map(fn (OwnerContract $contract) => $contract->payeeOn($day))
-            ->filter(fn ($payee) => $payee !== null && $payee->payment_method === PaymentMethod::Bank)
-            ->filter(function ($payee) {
-                $beneficiary = $payee->beneficiary_id ? Beneficiary::query()->find($payee->beneficiary_id) : null;
+        // Редовете, получателите и бенефициентите се четат наведнъж (бързина, 12.12.2026).
+        $payees = OwnerContract::query()->whereNull('archived_at')->with(['lines', 'payees'])->get()
+            ->filter(fn (OwnerContract $contract) => $contract->isActiveOnLoaded($day))
+            ->map(fn (OwnerContract $contract) => OwnerContract::loadedVersionsOn($contract->payees, $day)->first())
+            ->filter(fn ($payee) => $payee !== null && $payee->payment_method === PaymentMethod::Bank);
+        $beneficiaries = Beneficiary::query()->whereIn('id', $payees->pluck('beneficiary_id')->filter()->unique()->all())->get()->keyBy('id');
+
+        return $payees
+            ->filter(function ($payee) use ($beneficiaries) {
+                $beneficiary = $payee->beneficiary_id ? ($beneficiaries[$payee->beneficiary_id] ?? null) : null;
 
                 return $beneficiary === null || in_array($beneficiary->getRawOriginal('iban'), [null, ''], true);
             })

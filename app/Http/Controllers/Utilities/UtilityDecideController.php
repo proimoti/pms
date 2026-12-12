@@ -78,7 +78,7 @@ class UtilityDecideController extends Controller
             'decide' => $items['decide'],
             'waiting' => $items['waiting'],
             'decisions' => $decisions,
-            'cancellable' => $decisions->mapWithKeys(fn ($d) => [$d->id => $this->decisions->cancellable($d)]),
+            'cancellable' => $this->decisions->cancellableMany($decisions),
             'properties' => Property::query()->whereIn('id', array_map(fn ($item) => $item->propertyId, $all))->get()->keyBy('id'),
             'leases' => LeaseContract::query()->with('tenant')->whereIn('id', $leaseIds)->get()->keyBy('id'),
         ]);

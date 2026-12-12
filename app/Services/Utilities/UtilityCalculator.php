@@ -12,6 +12,7 @@ use App\Models\UtilityAccount;
 use App\Services\Charges\Cents;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
@@ -74,34 +75,67 @@ final class UtilityCalculator
      */
     public function forBill(PaidUtilityBill $bill, CarbonImmutable $month): array
     {
-        $companyId = (int) $bill->company_id;
-        $this->ensureCompany($companyId);
-        $month = $month->startOfMonth()->startOfDay();
+        return $this->forBills([[$bill, $month]])[0];
+    }
 
-        $account = UtilityAccount::query()->withoutGlobalScope(RegistryVisibilityScope::class)
-            ->where('company_id', $companyId)->findOrFail($bill->utility_account_id);
-        [$from, $to, $periodDays] = self::period($account, $bill->paid_at);
-
-        // Сумата по имот е от книгата (08.12.2026): платената част плюс разбивката по суми
-        // (и минус преразпределянето). При обикновена сметка това е частта от вноса; сметка,
-        // която чака разбивка, или преразпределена няма суми по имоти и не се дели.
-        $amounts = DB::table('ledger_entries')->where('company_id', $companyId)->where('paid_utility_bill_id', $bill->id)
-            ->where('account', LedgerAccount::Utility->value)->whereNull('fund_id')->whereNotNull('property_id')
-            ->whereIn('kind', [LedgerKind::UtilityPaid->value, LedgerKind::UtilitySplit->value, LedgerKind::UtilityCancel->value])
-            ->groupBy('property_id')->selectRaw('property_id, SUM(amount) as amount, MIN(id) as first_id')
-            ->orderBy('first_id')->get()
-            ->filter(fn ($row) => Cents::from((string) $row->amount) > 0);
-        $partIds = DB::table('paid_utility_bill_parts')->where('company_id', $companyId)->where('paid_utility_bill_id', $bill->id)
-            ->pluck('id', 'property_id');
-        $occupancy = $this->occupancy($companyId, $amounts->pluck('property_id')->map(fn ($id) => (int) $id)->all(), $from, $to->addDay());
-
-        $splits = [];
-        foreach ($amounts as $row) {
-            $splits[] = $this->splitPart((int) ($partIds[$row->property_id] ?? 0), (int) $row->property_id, Cents::from((string) $row->amount),
-                $from, $to, $periodDays, $occupancy[(int) $row->property_id] ?? [], $month);
+    /**
+     * Същото като forBill за много сметки наведнъж (бързина, 12.12.2026):
+     * данните се четат с няколко заявки общо, а не с по няколко на сметка.
+     *
+     * @param  list<array{0: PaidUtilityBill, 1: CarbonImmutable}>  $pairs  сметка и месец М
+     * @return list<list<UtilitySplit>> в реда на $pairs
+     */
+    public function forBills(array $pairs): array
+    {
+        $result = [];
+        $byCompany = [];
+        foreach ($pairs as $index => [$bill]) {
+            $this->ensureCompany((int) $bill->company_id);
+            $byCompany[(int) $bill->company_id][$index] = $pairs[$index];
         }
 
-        return $splits;
+        foreach ($byCompany as $companyId => $companyPairs) {
+            $bills = array_map(fn ($pair) => $pair[0], $companyPairs);
+            $billIds = array_values(array_unique(array_map(fn ($bill) => (int) $bill->id, $bills)));
+
+            $accounts = UtilityAccount::query()->withoutGlobalScope(RegistryVisibilityScope::class)->where('company_id', $companyId)
+                ->whereIn('id', array_unique(array_map(fn ($bill) => (int) $bill->utility_account_id, $bills)))->get()->keyBy('id');
+
+            // Сумата по имот е от книгата (08.12.2026): платената част плюс разбивката по суми
+            // (и минус преразпределянето). При обикновена сметка това е частта от вноса; сметка,
+            // която чака разбивка, или преразпределена няма суми по имоти и не се дели.
+            $amounts = DB::table('ledger_entries')->where('company_id', $companyId)->whereIn('paid_utility_bill_id', $billIds)
+                ->where('account', LedgerAccount::Utility->value)->whereNull('fund_id')->whereNotNull('property_id')
+                ->whereIn('kind', [LedgerKind::UtilityPaid->value, LedgerKind::UtilitySplit->value, LedgerKind::UtilityCancel->value])
+                ->groupBy('paid_utility_bill_id', 'property_id')->selectRaw('paid_utility_bill_id, property_id, SUM(amount) as amount, MIN(id) as first_id')
+                ->orderBy('first_id')->get()
+                ->filter(fn ($row) => Cents::from((string) $row->amount) > 0)
+                ->groupBy(fn ($row) => (int) $row->paid_utility_bill_id);
+            $partIds = DB::table('paid_utility_bill_parts')->where('company_id', $companyId)->whereIn('paid_utility_bill_id', $billIds)
+                ->get(['id', 'paid_utility_bill_id', 'property_id'])
+                ->mapWithKeys(fn ($row) => [$row->paid_utility_bill_id.':'.$row->property_id => (int) $row->id]);
+            $leaseLines = $this->leaseLines($companyId, $amounts->flatten(1)->pluck('property_id')->map(fn ($id) => (int) $id)->unique()->values()->all());
+
+            foreach ($companyPairs as $index => [$bill, $month]) {
+                $month = $month->startOfMonth()->startOfDay();
+                $account = $accounts[(int) $bill->utility_account_id]
+                    ?? throw (new ModelNotFoundException)->setModel(UtilityAccount::class, [$bill->utility_account_id]);
+                [$from, $to, $periodDays] = self::period($account, $bill->paid_at);
+                $billAmounts = $amounts[(int) $bill->id] ?? collect();
+                $occupancy = $this->occupancyOf($leaseLines, $billAmounts->pluck('property_id')->map(fn ($id) => (int) $id)->all(), $from, $to->addDay());
+
+                $splits = [];
+                foreach ($billAmounts as $row) {
+                    $splits[] = $this->splitPart((int) ($partIds[$bill->id.':'.$row->property_id] ?? 0), (int) $row->property_id, Cents::from((string) $row->amount),
+                        $from, $to, $periodDays, $occupancy[(int) $row->property_id] ?? [], $month);
+                }
+                $result[$index] = $splits;
+            }
+        }
+
+        ksort($result);
+
+        return array_values($result);
     }
 
     /**
@@ -221,13 +255,45 @@ final class UtilityCalculator
             return [];
         }
 
-        $rows = DB::table('lease_contract_lines as l')
+        return $this->occupancyOf($this->leaseLines($companyId, $propertyIds), $propertyIds, $from, $until);
+    }
+
+    /**
+     * Редовете на неархивираните договори за наем за имотите, по първия ден
+     * (една заявка за много сметки).
+     *
+     * @param  list<int>  $propertyIds
+     * @return \Illuminate\Support\Collection<int, object>
+     */
+    private function leaseLines(int $companyId, array $propertyIds)
+    {
+        if ($propertyIds === []) {
+            return collect();
+        }
+
+        return DB::table('lease_contract_lines as l')
             ->join('lease_contracts as c', fn ($join) => $join->on('c.id', '=', 'l.lease_contract_id')->on('c.company_id', '=', 'l.company_id'))
             ->where('l.company_id', $companyId)
             ->whereNull('c.archived_at')
             ->whereIn('l.property_id', $propertyIds)
-            ->orderBy('l.valid_from')
+            ->orderBy('l.valid_from')->orderBy('l.id')
             ->get(['l.lease_contract_id', 'l.property_id', 'l.valid_from', 'l.valid_to', 'c.terminated_on', 'c.tenant_id']);
+    }
+
+    /**
+     * occupancy() от вече прочетените редове ($lines може да има и други имоти).
+     *
+     * @param  \Illuminate\Support\Collection<int, object>  $lines
+     * @param  list<int>  $propertyIds
+     */
+    private function occupancyOf($lines, array $propertyIds, CarbonImmutable $from, CarbonImmutable $until): array
+    {
+        if ($propertyIds === [] || $from >= $until) {
+            return [];
+        }
+
+        $wanted = array_flip($propertyIds);
+        $rows = $lines->filter(fn ($row) => isset($wanted[(int) $row->property_id]));
 
         $days = $ends = $tenants = [];
         foreach ($rows as $row) {

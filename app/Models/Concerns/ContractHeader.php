@@ -212,6 +212,44 @@ trait ContractHeader
         return $this->linesOn($date)->firstWhere('property_id', $id);
     }
 
+    /**
+     * Като isActiveOn, но от вече заредените редове (with('lines')): без заявка
+     * за всеки договор в списъци (бързина, 12.12.2026).
+     */
+    public function isActiveOnLoaded($date = null): bool
+    {
+        if ($this->isArchived()) {
+            return false;
+        }
+
+        $day = CarbonImmutable::parse($date ?? today())->startOfDay();
+
+        if ($this->terminated_on !== null && $day->gte($this->terminated_on)) {
+            return false;
+        }
+
+        return self::loadedVersionsOn($this->lines, $day)->isNotEmpty();
+    }
+
+    /** Като lineOn, но от вече заредените редове. */
+    public function lineOnLoaded(Property|int $property, $date)
+    {
+        $id = $property instanceof Property ? $property->id : $property;
+
+        return self::loadedVersionsOn($this->lines, $date)->firstWhere('property_id', $id);
+    }
+
+    /** versionsOn върху вече заредени варианти (по реда на номера, както базата ги връща). */
+    public static function loadedVersionsOn(Collection $versions, $date): Collection
+    {
+        $day = CarbonImmutable::parse($date)->toDateString();
+        $text = fn ($value) => $value === null ? null : substr($value instanceof \DateTimeInterface ? $value->format('Y-m-d') : (string) $value, 0, 10);
+
+        return $versions->sortBy('id')
+            ->filter(fn ($version) => $text($version->valid_from) <= $day && ($version->valid_to === null || $text($version->valid_to) > $day))
+            ->values();
+    }
+
     /** Вариантите, които действат на датата („от“ включително, „до“ без него). */
     protected function versionsOn($versions, $date)
     {

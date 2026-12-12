@@ -125,6 +125,28 @@ class ReportScreensTest extends ScreenTestCase
             ->assertDontSee('href="/properties/'.$left->id.'"', false);
     }
 
+    public function test_vacant_from_the_day_of_leaving_and_managed_only_by_an_active_contract(): void
+    {
+        // Добавено при бързината (12.12.2026): правилата не се променят.
+        $today = $this->property(109);
+        $this->managed($today);
+        $this->lease($today, 'Напуска Днес', '2026-02-01', ['terminated_on' => '2026-11-23']); // денят на напускане не се брои
+        $ended = $this->property(110);
+        app(OwnerContractService::class)->create(['type' => OwnerContractType::Own, 'signed_on' => '2026-01-01', 'lines' => [['property_id' => $ended->id]]])
+            ->update(['terminated_on' => '2026-11-01']); // договорът за управление вече не действа
+        $lineEnded = $this->property(111);
+        $contract = app(OwnerContractService::class)->create(['type' => OwnerContractType::Own, 'signed_on' => '2026-01-01', 'lines' => [['property_id' => $lineEnded->id]]]);
+        \Illuminate\Support\Facades\DB::table('owner_contract_lines')->where('owner_contract_id', $contract->id)->update(['valid_to' => '2026-11-23']); // редът свършва днес („до“ без него)
+
+        $this->get('/reports/vacant')->assertOk()
+            ->assertSee('href="/properties/'.$today->id.'"', false)->assertSee('Напуска Днес')
+            ->assertSee('href="/properties/'.$ended->id.'"', false);
+        $this->get('/reports/vacant?managed=1')->assertOk()
+            ->assertSee('href="/properties/'.$today->id.'"', false)
+            ->assertDontSee('href="/properties/'.$ended->id.'"', false)
+            ->assertDontSee('href="/properties/'.$lineEnded->id.'"', false);
+    }
+
     // 3. Изтекъл срок без прекратяване
 
     public function test_expired_term_without_termination_for_both_kinds_with_a_filter(): void

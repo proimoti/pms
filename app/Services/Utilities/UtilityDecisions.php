@@ -112,15 +112,34 @@ final class UtilityDecisions
     /** Дали решението още може да се отмени (за бутона). */
     public function cancellable(UtilityDecision $decision): bool
     {
-        if (! $decision->isActive()) {
-            return false;
-        }
-        if ($decision->kind === UtilityDecision::MANAGER) {
-            return true;
+        return $this->cancellableMany(collect([$decision]))[$decision->id];
+    }
+
+    /**
+     * Същото за много решения наведнъж („Взети решения“, бързина 12.12.2026):
+     * редовете в таблицата и издадените месеци се четат с по една заявка.
+     *
+     * @param  \Illuminate\Support\Collection<int, UtilityDecision>  $decisions
+     * @return array<int, bool> решение → може ли да се отмени
+     */
+    public function cancellableMany($decisions): array
+    {
+        $nextTenant = $decisions->filter(fn ($d) => $d->isActive() && $d->kind !== UtilityDecision::MANAGER)->pluck('id')->all();
+        $rows = $nextTenant === [] ? collect() : ChargeDraft::query()->withoutGlobalScope(RegistryVisibilityScope::class)
+            ->whereIn('utility_decision_id', $nextTenant)->get()->groupBy('utility_decision_id');
+        $locked = $rows->isEmpty() ? collect() : PeriodLock::query()->pluck('month')->map(fn ($month) => CarbonImmutable::parse($month)->toDateString())->flip();
+
+        $result = [];
+        foreach ($decisions as $decision) {
+            $result[$decision->id] = match (true) {
+                ! $decision->isActive() => false,
+                $decision->kind === UtilityDecision::MANAGER => true,
+                default => ! ($rows[$decision->id] ?? collect())
+                    ->contains(fn (ChargeDraft $row) => $row->statement_id !== null || $locked->has($row->month->toDateString())),
+            };
         }
 
-        return ! ChargeDraft::query()->withoutGlobalScope(RegistryVisibilityScope::class)->where('utility_decision_id', $decision->id)->get()
-            ->contains(fn (ChargeDraft $row) => $row->statement_id !== null || PeriodLock::isLocked($row->month));
+        return $result;
     }
 
     private function item(PaidUtilityBill $bill, int $propertyId): UnallocatedItem

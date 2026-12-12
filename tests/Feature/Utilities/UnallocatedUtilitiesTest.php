@@ -429,6 +429,39 @@ class UnallocatedUtilitiesTest extends ContractTestCase
         $this->assertSame(0, UtilityDecision::query()->withoutGlobalScopes()->count());
     }
 
+    // Случаи, добавени при бързината (12.12.2026): правилата не се променят
+
+    public function test_next_leases_start_after_the_period_and_are_ordered_by_their_first_day(): void
+    {
+        // Б влиза на последния ден от периода (30.11): не е „след периода“.
+        $b = $this->lease($this->flat, '2026-11-30', '2026-12-10');
+        $bill = $this->bill($this->meter, '2026-12-05', 30.00);
+        $this->sheet->generate('2026-12');
+        $this->sheet->remove($this->row($b), 'платено на място');
+        $this->issuer->issueMonth('2026-12');
+        $earlier = $this->lease($this->flat, '2026-12-15', '2026-12-31');
+        $later = $this->lease($this->flat, '2027-01-01');
+
+        $item = $this->items()['decide'][0];
+        $this->assertSame([$bill->id, 'removed'], [$item->bill->id, $item->reason]);
+        $this->assertSame([$earlier->id, $later->id], $item->nextLeases);
+    }
+
+    public function test_next_tenant_row_reduced_in_an_issued_month_needs_a_decision_again(): void
+    {
+        $bill = $this->bill($this->meter, '2026-12-05', 48.20);
+        $next = $this->lease($this->flat, '2026-12-01');
+        $this->issue('2026-12');
+        $decision = $this->decisions->toNextTenant($bill, $this->flat->id, $next, 'уговорка');
+        $this->sheet->generate('2027-01');
+        $row = ChargeDraft::query()->where('utility_decision_id', $decision->id)->sole();
+        $this->sheet->change($row, ['amount' => '40', 'reason' => 'отстъпка']);
+        $this->issuer->issueMonth('2027-01');
+
+        $this->assertSame([[$bill->id, $this->flat->id, '48.20', '40.00', '8.20', 'reduced']], $this->decide());
+        $this->assertSame([], $this->items()['waiting']);
+    }
+
     private function row(LeaseContract $lease, string $month = '2026-12'): ChargeDraft
     {
         return ChargeDraft::query()->whereDate('month', "{$month}-01")->where('type', ChargeType::Utility)->where('lease_contract_id', $lease->id)->sole();

@@ -61,13 +61,17 @@ final class Reports
         $today = ($today ?? CarbonImmutable::today())->startOfDay();
         $rows = [];
 
-        foreach (Property::query()->with('propertyType')->whereNull('archived_at')->orderBy('number')->get() as $property) {
-            $lines = $this->leaseLines($property);
-            $occupied = $lines->contains(fn ($l) => $l['from']->lte($today) && ($l['to'] === null || $l['to']->gt($today)));
-            if ($occupied) {
-                continue;
-            }
-            $managed = $this->managedOn($property, $today);
+        // Договорите на всички имоти се четат наведнъж (бързина, 12.12.2026).
+        $properties = Property::query()->with('propertyType')->whereNull('archived_at')->orderBy('number')->get();
+        $leaseLines = $this->leaseLinesOf($properties->pluck('id')->all());
+        $free = $properties->filter(fn (Property $property) => ! collect($leaseLines[$property->id] ?? [])
+            ->contains(fn ($l) => $l['from']->lte($today) && ($l['to'] === null || $l['to']->gt($today))));
+        $managers = $this->ownerContractsOf($free->pluck('id')->all());
+
+        foreach ($free as $property) {
+            $lines = collect($leaseLines[$property->id] ?? []);
+            $managed = $managers->contains(fn (OwnerContract $c) => $c->lines->contains('property_id', $property->id)
+                && $c->lineOnLoaded($property, $today) !== null && $c->isActiveOnLoaded($today));
             if ($managedOnly && ! $managed) {
                 continue;
             }
@@ -196,27 +200,52 @@ final class Reports
             ->pluck('owner')->filter()->unique('id')->values();
     }
 
-    /** @return Collection<int, array{from: CarbonImmutable, to: ?CarbonImmutable, tenant: ?string}> редовете на неархивираните договори за наем на имота */
-    private function leaseLines(Property $property): Collection
+    /**
+     * Редовете на неархивираните договори за наем по имот, за всички имоти с
+     * една заявка (по реда на договора, после на реда).
+     *
+     * @param  list<int>  $propertyIds
+     * @return array<int, list<array{from: CarbonImmutable, to: ?CarbonImmutable, tenant: ?string}>>
+     */
+    private function leaseLinesOf(array $propertyIds): array
     {
-        return LeaseContract::query()->withoutGlobalScopes([\App\Models\Scopes\RegistryVisibilityScope::class])->with(['tenant', 'lines' => fn ($q) => $q->where('property_id', $property->id)])
-            ->whereNull('archived_at')->whereHas('lines', fn (Builder $q) => $q->where('property_id', $property->id))->get()
-            ->flatMap(fn (LeaseContract $lease) => $lease->lines->map(function ($line) use ($lease) {
+        if ($propertyIds === []) {
+            return [];
+        }
+
+        $result = [];
+        $leases = LeaseContract::query()->withoutGlobalScopes([\App\Models\Scopes\RegistryVisibilityScope::class])
+            ->with(['tenant', 'lines' => fn ($q) => $q->whereIn('property_id', $propertyIds)->orderBy('id')])
+            ->whereNull('archived_at')->whereHas('lines', fn (Builder $q) => $q->whereIn('property_id', $propertyIds))->orderBy('id')->get();
+        foreach ($leases as $lease) {
+            foreach ($lease->lines as $line) {
                 $to = $line->valid_to ? CarbonImmutable::parse($line->valid_to) : null;
                 $end = $lease->terminated_on ? CarbonImmutable::parse($lease->terminated_on->toDateString()) : null;
-
-                return [
+                $result[(int) $line->property_id][] = [
                     'from' => CarbonImmutable::parse($line->valid_from)->startOfDay(),
                     'to' => $to === null ? $end : ($end === null ? $to : min($to, $end)),
                     'tenant' => $lease->tenant?->name,
                 ];
-            }));
+            }
+        }
+
+        return $result;
     }
 
-    private function managedOn(Property $property, CarbonImmutable $today): bool
+    /**
+     * Неархивираните договори за управление с ред за някой от имотите, с всички
+     * редове (за „под управление ли е“), с една заявка.
+     *
+     * @param  list<int>  $propertyIds
+     * @return Collection<int, OwnerContract>
+     */
+    private function ownerContractsOf(array $propertyIds): Collection
     {
-        return OwnerContract::query()->withoutGlobalScopes([\App\Models\Scopes\RegistryVisibilityScope::class])
-            ->whereNull('archived_at')->whereHas('lines', fn (Builder $q) => $q->where('property_id', $property->id))->get()
-            ->contains(fn (OwnerContract $c) => $c->lineOn($property, $today) !== null && $c->isActiveOn($today));
+        if ($propertyIds === []) {
+            return collect();
+        }
+
+        return OwnerContract::query()->withoutGlobalScopes([\App\Models\Scopes\RegistryVisibilityScope::class])->with('lines')
+            ->whereNull('archived_at')->whereHas('lines', fn (Builder $q) => $q->whereIn('property_id', $propertyIds))->orderBy('id')->get();
     }
 }
